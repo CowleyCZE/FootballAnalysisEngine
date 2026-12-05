@@ -126,45 +126,45 @@ TRAVEL_FATIGUE_AWAY:
     - "{away_team} program zápasů únava odpočinek cestování"
 
 TEAM_PROFILE_HOME:
-  discovery:
-    - "{home_team} current season league table position points goal difference"
-    - "{home_team} recent form last 5 matches player goals assists minutes xG xGA"
-    - "{home_team} injury suspension team news {match_date}"
-    - "{home_team} manager tactics strengths weaknesses home away record results"
-    - "{home_team} fixture congestion rest days travel news"
-    - "{home_team} previous seasons league results history"
-    - "{home_team} pressing possession set pieces defensive record"
+  # TODO bod 5: cílené šablony pro české názvy a témata Chance Ligy.
+  # discovery_cs zůstává první (QueryBuilder prokládá typy), klubové zdroje,
+  # tabulka/forma a aktuální zprávy mají vyhrazené dotazy v obou jazycích.
   discovery_cs:
     - "{home_team} tabulka {competition} body skóre forma"
-    - "{home_team} zranění suspendace trenér sestava"
+    - "{home_team} zranění suspendace trenér sestava aktuálně"
+    - "{home_team} klub aktuální zprávy {competition}"
+  discovery:
+    - "{home_team} injury suspension team news {match_date}"
+    - "{home_team} recent form last 5 matches results"
+    - "{home_team} league table position points goal difference"
+    - "{home_team} official club website team news"
   verification:
     - "{home_team} official team news injuries suspension"
     - "{home_team} official league table statistics"
 
 TEAM_PROFILE:
-  discovery:
-    - "{home_team} current season league table position points goal difference"
-    - "{home_team} recent form last matches results xG xGA"
-    - "{home_team} injury suspension team news"
-    - "{home_team} manager tactics strengths weaknesses home away record"
-    - "{home_team} fixture congestion rest days travel news"
-    - "{home_team} official team news statistics"
   discovery_cs:
     - "{home_team} tabulka výsledky forma statistiky"
     - "{home_team} zranění suspendace trenér týmové zprávy"
+    - "{home_team} klub aktuální zprávy {competition}"
+  discovery:
+    - "{home_team} injury suspension team news"
+    - "{home_team} recent form last matches results"
+    - "{home_team} league table position points goal difference"
+    - "{home_team} official club website team news"
+  verification:
+    - "{home_team} official team news statistics"
 
 TEAM_PROFILE_AWAY:
-  discovery:
-    - "{away_team} current season league table position points goal difference"
-    - "{away_team} recent form last 5 matches player goals assists minutes xG xGA"
-    - "{away_team} injury suspension team news {match_date}"
-    - "{away_team} manager tactics strengths weaknesses home away record results"
-    - "{away_team} fixture congestion rest days travel news"
-    - "{away_team} previous seasons league results history"
-    - "{away_team} pressing possession set pieces defensive record"
   discovery_cs:
     - "{away_team} tabulka {competition} body skóre forma"
-    - "{away_team} zranění suspendace trenér sestava"
+    - "{away_team} zranění suspendace trenér sestava aktuálně"
+    - "{away_team} klub aktuální zprávy {competition}"
+  discovery:
+    - "{away_team} injury suspension team news {match_date}"
+    - "{away_team} recent form last 5 matches results"
+    - "{away_team} league table position points goal difference"
+    - "{away_team} official club website team news"
   verification:
     - "{away_team} official team news injuries suspension"
     - "{away_team} official league table statistics"

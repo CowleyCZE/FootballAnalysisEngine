@@ -234,12 +234,22 @@ class ContextBuilder:
                 if not isinstance(scores, dict):
                     scores = {}
                 top_scores = dict(sorted(scores.items(), key=lambda kv: kv[1], reverse=True)[:3])
+                tip_factors = factors if isinstance(factors, dict) else {}
+                tip_outcome = tip_factors.get("tip_outcome")
+                tip_note = ("Tipované skóre odpovídá pravděpodobnějšímu výsledku 1X2; "
+                            "nejpravděpodobnější přesné skóre může být jiné.")
                 return {
                     "model_version": row["model_version"],
                     "run_id": row["run_id"],
                     "data_cutoff_at": row["data_cutoff_at"],
                     "sample_size": row["sample_size"],
                     "predicted_score": f"{row['predicted_home_goals']}-{row['predicted_away_goals']}",
+                    "predicted_score_probability": tip_factors.get("predicted_score_probability"),
+                    "most_likely_score": tip_factors.get("modal_score"),
+                    "most_likely_score_probability": tip_factors.get("modal_score_probability"),
+                    "tip_outcome": tip_outcome,
+                    "tip_is_modal_score": tip_factors.get("tip_is_modal_score"),
+                    "tip_note": None if tip_factors.get("tip_is_modal_score") else tip_note if tip_outcome else None,
                     "expected_goals": {
                         "home": row["expected_home_goals"],
                         "away": row["expected_away_goals"],

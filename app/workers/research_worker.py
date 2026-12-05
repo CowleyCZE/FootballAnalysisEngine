@@ -257,6 +257,9 @@ class ResearchWorker:
                 "conflicts_count": result.conflicts_count,
                 "warnings": result.warnings,
                 "metrics": result.metrics.__dict__,
+                "diagnostics": result.diagnostics,
+                "reason_code": result.reason_code,
+                "retriable": result.retriable,
             }
 
         except Exception as err:

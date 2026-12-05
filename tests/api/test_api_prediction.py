@@ -48,7 +48,14 @@ def _insert_prediction(db_file, run_id, cutoff, factors):
 def test_result_contains_prediction(api_db):
     client = TestClient(server_module.app)
     run_id, cutoff = _start_run(client, api_db)
-    _insert_prediction(api_db, run_id, cutoff, {"prior_only": True})
+    _insert_prediction(api_db, run_id, cutoff, {
+        "prior_only": True,
+        "modal_score": "1-1",
+        "modal_score_probability": 0.12,
+        "predicted_score_probability": 0.15,
+        "tip_outcome": "home",
+        "tip_is_modal_score": False,
+    })
 
     pred = client.get(f"/api/analysis/{run_id}/result", headers=AUTH).json()["prediction"]
     assert pred["predicted_score"] == "2-1"
@@ -58,6 +65,56 @@ def test_result_contains_prediction(api_db):
     assert pred["sample_size"] == 10
     assert pred["prior_only"] is True
     assert list(pred["top_scores"]) == ["2-1", "1-1", "1-0"]
+
+
+def test_result_distinguishes_tip_from_modal_score(api_db):
+    client = TestClient(server_module.app)
+    run_id, cutoff = _start_run(client, api_db)
+    _insert_prediction(api_db, run_id, cutoff, {
+        "modal_score": "1-1",
+        "modal_score_probability": 0.12,
+        "predicted_score_probability": 0.15,
+        "tip_outcome": "home",
+        "tip_is_modal_score": False,
+    })
+
+    pred = client.get(f"/api/analysis/{run_id}/result", headers=AUTH).json()["prediction"]
+    assert pred["predicted_score"] == "2-1"
+    assert pred["predicted_score_probability"] == 0.15
+    assert pred["most_likely_score"] == "1-1"
+    assert pred["most_likely_score_probability"] == 0.12
+    assert pred["tip_is_modal_score"] is False
+    assert pred["tip_note"]
+
+
+def test_result_modal_equals_tip_has_no_note(api_db):
+    client = TestClient(server_module.app)
+    run_id, cutoff = _start_run(client, api_db)
+    _insert_prediction(api_db, run_id, cutoff, {
+        "modal_score": "2-1",
+        "modal_score_probability": 0.15,
+        "predicted_score_probability": 0.15,
+        "tip_outcome": "home",
+        "tip_is_modal_score": True,
+    })
+
+    pred = client.get(f"/api/analysis/{run_id}/result", headers=AUTH).json()["prediction"]
+    assert pred["predicted_score"] == "2-1"
+    assert pred["most_likely_score"] == "2-1"
+    assert pred["tip_is_modal_score"] is True
+    assert pred["tip_note"] is None
+
+
+def test_result_modal_fields_none_without_factors(api_db):
+    client = TestClient(server_module.app)
+    run_id, cutoff = _start_run(client, api_db)
+    _insert_prediction(api_db, run_id, cutoff, None)
+    pred = client.get(f"/api/analysis/{run_id}/result", headers=AUTH).json()["prediction"]
+    assert pred["predicted_score"] == "2-1"
+    assert pred["predicted_score_probability"] is None
+    assert pred["most_likely_score"] is None
+    assert pred["most_likely_score_probability"] is None
+    assert pred["tip_note"] is None
 
 
 def test_result_prediction_is_none_without_prediction(api_db):

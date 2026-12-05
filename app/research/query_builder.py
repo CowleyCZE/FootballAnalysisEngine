@@ -5,6 +5,11 @@ from typing import List, Dict, Any
 from app.research.models import ResearchTask
 
 class QueryBuilder:
+    # TODO bod 5: pořadí skupin dotazů pro prokládání. Čeština (discovery_cs) jde
+    # první, aby limit `max_queries` nikdy nevynechal české ověřovací dotazy pro
+    # Chance Ligu; následují anglické discovery, verifikace a primární zdroje.
+    TYPE_ORDER = ("discovery_cs", "discovery", "verification", "primary")
+
     def __init__(self, config_path: str = "config/research_queries.yaml"):
         self.config = self._load_config(config_path)
 
@@ -41,7 +46,38 @@ class QueryBuilder:
                 except KeyError:
                     continue
 
-        return self._deduplicate_queries(queries)
+        return self._deduplicate_queries(self._interleave_by_type(queries, domain_templates))
+
+    def _interleave_by_type(self, queries: List[Dict[str, str]], domain_templates: Dict[str, Any]) -> List[Dict[str, str]]:
+        """Prokládá skupiny dotazů (round-robin) v pořadí TYPE_ORDER.
+
+        YAMP soubor i tak uvádí `discovery` první, takže dosud truncation na
+        `max_queries` odřízla české a verifikační dotazy úplně. Prokládání
+        zajistí, že v prvních `max_queries` dotazech je vždy zastoupena čeština
+        i verifikace. Skupiny neuvedené v TYPE_ORDER zůstávají na konci v
+        původním pořadí."""
+        groups: Dict[str, List[Dict[str, str]]] = {}
+        for q in queries:
+            groups.setdefault(q["type"].lower(), []).append(q)
+
+        if not any(t in groups for t in self.TYPE_ORDER[1:]) and len(groups) <= 1:
+            return queries
+
+        ordered_types = [t for t in self.TYPE_ORDER if t in groups]
+        ordered_types += [t for t in groups if t not in self.TYPE_ORDER]
+
+        interleaved = []
+        idx = 0
+        while len(interleaved) < len(queries):
+            progressed = False
+            for t in ordered_types:
+                if idx < len(groups[t]):
+                    interleaved.append(groups[t][idx])
+                    progressed = True
+            if not progressed:
+                break
+            idx += 1
+        return interleaved
 
     def _sanitize_query(self, query: str) -> str:
         q = re.sub(r'\b(None|null|{}|\{\})\b', '', query, flags=re.IGNORECASE)

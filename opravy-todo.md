@@ -1,6 +1,6 @@
 # Opravy a vylepšení – Football Analysis Engine
 
-Poslední aktualizace: 5. 12. 2026  
+Poslední aktualizace: 6. 12. 2026  
 Legenda: [ ] nehotovo | [~] rozpracováno | [x] hotovo  
 Priority: P1 kritické | P2 důležité | P3 vylepšení
 
@@ -10,7 +10,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
 ## Body
 
-1. [ ] Přidat chybějící závislost Uvicorn (P1, typ: chyba kódu)
+1. [x] Přidat chybějící závislost Uvicorn (P1, typ: chyba kódu)
 
    Soubor/funkce: `requirements.txt`; spuštění v `scripts/run_local.sh`
 
@@ -22,9 +22,9 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: žádné
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 ověřeno; položka byla zastaralá. `requirements.txt` už obsahuje `uvicorn>=0.28.0` (od commitu 536c456). Ověřeno v čistém venv: instalace podle `requirements.txt` prošla, `python -m uvicorn --version` hlásí 0.55.0, API na `app.main:app` nastartovalo a `/health` vrátilo HTTP 200 s `{"status":"ok"}`. Pokyny k instalaci se neměnily.
 
-2. [ ] Přidat diagnostiku průchodu výsledků research (P1, typ: chybějící funkce)
+2. [x] Přidat diagnostiku průchodu výsledků research (P1, typ: chybějící funkce)
 
    Soubor/funkce: `app/search/models.py:SearchDiagnostics`; `app/search/engine.py:SearchEngine.search`; `app/research/engine.py:ResearchEngine.execute`
 
@@ -36,7 +36,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: žádné
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno. `ResearchEngine` nyní agreguje za všechny dotazy strukturované počty (raw, unikátní URL, sportovní/cutoff/identity filtr, počet dotazů s diagnostikou), počítá neúspěšné dotazy i stažení (403/timeout se vzorkem URL a chyby) a staví slovník `diagnostics` (search/sources/claims), který putuje do `ResearchResult`, `to_dict()` i výsledku RESEARCH jobu v `research_worker.py`. `ResearchMetrics` rozšířeno o raw/unique/cutoff/identity/queries_failed/crawl_failed; `to_dict` navíc opravil počet `valid_claims` (dříve vždy 0 kvůli porovnání enumu s řetězcem). U vyřazení zůstávají konkrétní důvody a omezený vzorek (max 10 důvodů, 3 vzorky). Ověřeno 7 novými testy (`tests/research/test_result_diagnostics.py`: úspěch, 403, prázdné hledání, prázdná extrakce, legacy adapter) a regresně 302 testy research/workers/pipeline; živý SearXNG běh nebyl spuštěn.
 
 3. [ ] Zjistit příčinu `NO_RESULT` u běhů 17. a 18. kola (P1, typ: chyba funkce)
 
@@ -66,7 +66,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Implementováno a ověřeno 44 cílenými testy. Jeden zkušební dotaz přes lokální SearXNG vrátil 0 výsledků; celý worker ani zápasový běh znovu spuštěn nebyl.
 
-5. [ ] Zacílit dotazy profilů a pořadí vyhledávání (P1, typ: vylepšení)
+5. [~] Zacílit dotazy profilů a pořadí vyhledávání (P1, typ: vylepšení)
 
    Soubor/funkce: `config/research_queries.yaml`; `config/research_strategy.yaml`; `app/research/query_builder.py:QueryBuilder.build_queries`
 
@@ -78,9 +78,9 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 2, 3
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 částečně hotovo. `QueryBuilder` nyní prokládá skupiny dotazů round-robin v pořadí `discovery_cs, discovery, verification, primary`, takže `max_queries` nikdy neodřízne české ani verifikační dotazy (dříve u TEAM_PROFILE_* i ABSENCES_* šly první anglické discovery a čeština se ořezala). Šablony TEAM_PROFILE_HOME/AWAY/TEAM zúženy na cílené dotazy (klubové zdroje, tabulka/forma, aktuální zprávy) včetně třetího českého dotazu „klub aktuální zprávy {competition}“. Ověřeno 6 testy (`tests/research/test_query_targeting.py`: zastoupení typů v limitu, čeština před angličtinou, zmrazená sada 17 mužstev Chance Ligy, žádné „None“) + regrese 446 testů search/research/workers/orchestrator/api. Zbývá: živý integrační běh přes lokální SearXNG, který doloží, které šablony skutečně vracejí ověřitelné zdroje (SearXNG není dostupný v tomto prostředí; dřívější zkušební dotaz vracel 0 výsledků kvůli výpadkům enginů).
 
-6. [ ] Prověřit autoritu a nezávislost zdrojů (P1, typ: vylepšení)
+6. [x] Prověřit autoritu a nezávislost zdrojů (P1, typ: vylepšení)
 
    Soubor/funkce: `config/source_registry.yaml`; `app/search/source_registry.py`; `app/research/source_selector.py:SourceSelector.select_candidates`
 
@@ -92,7 +92,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 2, 3
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno. `get_publisher_id` nyní normalizuje vydavatele: subdoména registrované domény → registrovaná doména (sport.idnes.cz → idnes.cz), neznámé hosty → základní registrable doména včetně vícedílných přípon (co.uk…), takže dva hosty téhož vydavatele už neprojdou jako dva nezávislé důkazy jen kvůli subdoméně; registrované subdoménové položky (isport.blesk.cz) zůstávají stabilní. Webově ověřeny oficiální domény v `config/source_registry.yaml`: `chelsea.com` → `chelseafc.com` a `dynamo.cz` → `dynamocb.cz` opraveny (chelsea.com ani dynamo.cz nejsou oficiální kluby); sfc.cz (SFC Opava) i fczbrno.cz (Zbrojovka Brno) potvrzeny jako správné. Obsahová kontrola týmu zůstává v SearchEngine – test dokládá, že registrovaná autorita (uefa.com) sám nepustí článek o jiném týmu (drop se objeví v identity_dropped_samples). Ověřeno 8 testy v `tests/search/test_source_registry.py`; regrese 408 testů search/research/workers/orchestrator prošla.
 
 7. [ ] Změnit opravnou strategii po nulovém profilu (P1, typ: chyba logiky)
 
@@ -108,7 +108,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Zatím nevyplněna.
 
-8. [ ] Oddělit technickou chybu vyhledávání od obsahového `NO_RESULT` (P1, typ: chyba funkce)
+8. [x] Oddělit technickou chybu vyhledávání od obsahového `NO_RESULT` (P1, typ: chyba funkce)
 
    Soubor/funkce: `app/research/engine.py:ResearchEngine.execute`; `app/research/research_result.py`; `app/workers/daemon.py`; API/report běhu
 
@@ -120,9 +120,9 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 2, 3
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno (bod 3 stále čeká; diagnostika z bodu 2 ale odvození důvodu plně pokrývá). Nový modul `app/research/reason_codes.py` definuje kategorie `EMPTY_SEARCH`, `ENGINE_OUTAGE`, `FILTERED_OUT`, `SOURCE_POLICY`, `SOURCE_FETCH_ERROR`, `PARSE_ERROR`, `INSUFFICIENT_EVIDENCE`, `LEGITIMATE_NOT_FOUND` a sadu retriable důvodů (první tři + výpadky). `ResearchEngine.execute` odvozuje důvod podle místa, kde pipeline skončila naprázdno (absence → `LEGITIMATE_NOT_FOUND`, jiné domény → `INSUFFICIENT_EVIDENCE`); `ResearchResult` nese `reason_code`+`retriable`, worker je propisuje do `result_json` a daemon mapuje retriable důvody na `RETRY` (omezený backoff a max_attempts řídí `jobs.store.finish`), obsahové důvody zůstávají `FAILED` bez opakování. API `/api/analysis/{run_id}/result` vrací navíc `research_reason_codes`. Kompatibilita task statusů zachována (nedata: NO_RESULT/PARTIAL/FAILED se nemění, jen doplňková metadata). Ověřeno 8 novými testy (`tests/research/test_reason_codes.py`) + 5 daemon mapping testy; regrese 314 (research/workers) a 42 (daemon/pipeline/api) testů prošla.
 
-9. [ ] Auditovat historii a identitu zápasových dat (P2, typ: chyba logiky)
+9. [~] Auditovat historii a identitu zápasových dat (P2, typ: chyba logiky)
 
    Soubor/funkce: `app/statistics/repository.py`; `app/statistics/history_autofill.py`; `app/statistics/football_csv_import.py`; `database/football.db`
 
@@ -134,7 +134,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: žádné
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 rozpracováno – nástroj hotový a otestovaný, zbývá jen běh na reálné DB. Nový read-only audit `app/statistics/history_audit.py` otevírá databázi v režimu `mode=ro` (nic neupravuje) a staví reprodukovatelný JSON report: duplicity zápasů (stejný výkop i stejný den), `home_team_id = away_team_id`, odkazy na neexistující týmy, záporné skóre, osiřelé řádky `match_statistics`, chybějící soutěž, tým v několika soutěžích též sezóny, nulové/nerozpočitelné/naivní časy výkopu a aliasy týmů ukazující na více týmů. Pro konkrétní predikci (`--match-id` + `--cutoff`) prochází přes `StatisticsRepository` skutečné zdrojové zápasy (form obou týmů, H2H, liga) a funkcí `check_cutoff_boundary` dokládá, že žádný není po `data_cutoff_at` ani po výkopu; nálezy jsou hlášeny s ukázkami. CLI: `python -m app.statistics.history_audit database/football.db --match-id <id> --cutoff <iso> --output report.json` (exit kód 1 při nálezech). Ověřeno 9 novými testy `tests/statistics/test_history_audit.py` (čistá DB, duplicity, odkazy na týmy, skóre/osířelé řádky, soutěž/časová pásma, aliasy, jednotkový test hranice cutoffu, integrační důkaz bez leakage, chybějící cílový zápas) a regresně 218 testy statistics/orchestrator/api/menu. ZBÝVÁ: spustit `python -m app.statistics.history_audit database/football.db --output docs/history_audit_report.json` na lokální DB uživatele (sandbox reálnou DB nemá), vyhodnotit nálezy a teprve poté označit za hotovo.
 
 10. [ ] Změřit původ a pokrytí xG (P2, typ: chyba logiky)
 
@@ -178,7 +178,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Zatím nevyplněna.
 
-13. [~] Oddělit tipované skóre od nejpravděpodobnějšího skóre (P2, typ: chyba funkce)
+13. [x] Oddělit tipované skóre od nejpravděpodobnějšího skóre (P2, typ: chyba funkce)
 
    Soubor/funkce: `app/statistics/score_predictor.py:ExactScorePredictor.predict`; `app/api/server.py`; výstupy CLI/UI
 
@@ -190,7 +190,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: žádné
 
-   Poznámka po dokončení: Výpočet i `factors_json` už obsahují rozlišené hodnoty a cílený test prošel; veřejné API/UI ještě ověřit.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno. API odpověď (`ContextBuilder.load_prediction_from_db`) nyní vrací `most_likely_score`, `most_likely_score_probability`, `predicted_score_probability`, `tip_outcome`, `tip_is_modal_score` a `tip_note` z `factors_json` (u starých řádků bez faktorů None, nic se nedopočítává). Menu přejmenovalo tip na „Tip skóre (nejpravděpodobnější výsledek 1X2)“ a přidalo řádek „Nejpravděpodobnější přesné skóre“. Ověřeno 46 testy (API predikce, menu, predictor integrace, engine); živý běh ani SearXNG nebyly spuštěny.
 
 14. [ ] Rozšířit časový backtest a report metrik (P2, typ: vylepšení)
 
@@ -248,7 +248,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Vyžaduje rozhodnutí, zda projekt vůbec slouží k sázení, a ověřený externí dataset.
 
-18. [ ] Zpřesnit souhrn běhu podle typů úloh (P3, typ: chyba funkce)
+18. [x] Zpřesnit souhrn běhu podle typů úloh (P3, typ: chyba funkce)
 
    Soubor/funkce: `app/orchestrator/orchestrator.py`; reportovací API/CLI
 
@@ -260,7 +260,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 2, 8
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno. Nová metoda `MasterOrchestrator.build_run_summary(run_id)` (app/orchestrator/orchestrator.py) agreguje souhrn běhu s jmenovateli: počty zápasů/běhů pro zápas/jobů/research úloh (`counts`), rozpad jobů podle typu a stavu (`jobs_by_type`), povinné joby bez SUCCESS včetně přijatého research dle policy (`required_jobs.items[].accepted`), research reason codes a příznaky retriable z výsledků RESEARCH jobů (napojeno na bod 8), coverage povinných research domén (`domains.required_tasks_successful`/`required_tasks`, rozpad `by_domain`) a důvod UNRESOLVED z `pipeline_runs.error_text`. Souhrn zobrazuje CLI menu (Stav analýzy – město původního plochého „SUCCESS: 24, FAILED: 2“) i API `GET /api/analysis/{run_id}` (nové pole `summary`). Ověřeno 4 novými testy `tests/orchestrator/test_run_summary.py` (rozpad typů/stavů s jmenovatelem, reason codes a povinné joby s tolerovaným research, coverage domén, 2 běhy jednoho zápasu + neznámý run) a regresně 100 testy orchestrator/api/menu.
 
 19. [ ] Označovat statistickou predikci podle stavu research (P3, typ: chyba funkce)
 

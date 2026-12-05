@@ -524,15 +524,21 @@ def show_analysis_results() -> None:
     ).fetchone() if run_id else None
     print("\n  --- Pravděpodobnostní tip přesného skóre ---")
     if prediction:
-        print(f"  Nejpravděpodobnější skóre: {prediction['predicted_home_goals']}:{prediction['predicted_away_goals']}")
+        print(f"  Tip skóre (nejpravděpodobnější výsledek 1X2): {prediction['predicted_home_goals']}:{prediction['predicted_away_goals']}")
         print(f"  Očekávané góly: domácí {prediction['expected_home_goals']:.2f} | hosté {prediction['expected_away_goals']:.2f}")
         print(f"  Pravděpodobnosti 1-X-2: {prediction['home_win_probability']:.1%} / {prediction['draw_probability']:.1%} / {prediction['away_win_probability']:.1%}")
         print(f"  Historické zápasy ve vzorku: {prediction['sample_size']} | model {prediction['model_version']}")
+        factors = json.loads(prediction["factors_json"]) if "factors_json" in prediction.keys() and prediction["factors_json"] else {}
+        if isinstance(factors, dict) and factors.get("modal_score"):
+            modal_prob = factors.get("modal_score_probability")
+            modal_text = factors["modal_score"].replace("-", ":")
+            if modal_prob is not None:
+                modal_text += f" ({modal_prob:.1%})"
+            print(f"  Nejpravděpodobnější přesné skóre: {modal_text}")
         scores = json.loads(prediction["score_probabilities_json"] or "{}")
         if scores:
             top3 = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)[:3]
             print("  Top-3 skóre: " + ", ".join(f"{score.replace('-', ':')} ({prob:.1%})" for score, prob in top3))
-        factors = json.loads(prediction["factors_json"]) if "factors_json" in prediction.keys() and prediction["factors_json"] else {}
         if factors.get("prior_only"):
             print("  ! Pouze prior: pro alespoň jeden tým chybí historie, tip má nízkou důvěru.")
     else:
@@ -649,20 +655,37 @@ def check_analysis_status() -> None:
     if pipeline["error_text"]:
         print(f"  Důvod/Chyba: {pipeline['error_text']}")
 
-    # Souhrn stavů jobů
-    jobs_summary = conn.execute(
-        "SELECT status, COUNT(*) AS cnt FROM jobs WHERE run_id = ? GROUP BY status",
-        (run_id,)
-    ).fetchall()
-    print("\n  Souhrn jobů pipeline:")
-    if jobs_summary:
-        summary_dict = {j["status"]: j["cnt"] for j in jobs_summary}
-        print(f"    PENDING: {summary_dict.get('PENDING', 0)}  |  "
-              f"CLAIMED: {summary_dict.get('CLAIMED', 0)}  |  "
-              f"RETRY: {summary_dict.get('RETRY', 0)}  |  "
-              f"SUCCESS: {summary_dict.get('SUCCESS', 0)}  |  "
-              f"FAILED: {summary_dict.get('FAILED', 0)}  |  "
-              f"CANCELLED: {summary_dict.get('CANCELLED', 0)}")
+    # Souhrn běhu s jmenovateli a rozpadem podle typu úlohy
+    summary = MasterOrchestrator(db_path=DB_PATH).build_run_summary(run_id)
+    print("\n  Souhrn běhu s jmenovateli (stav: %s):" % summary.get("state", "?"))
+    if summary:
+        counts = summary.get("counts", {})
+        print(f"    Zápasů: 1  |  Běhů pro zápas: {counts.get('runs_for_match', 1)}  |  "
+              f"Jobů celkem: {counts.get('jobs', 0)}  |  Research úloh: {counts.get('research_tasks', 0)}")
+        for job_type, bucket in (summary.get("jobs_by_type") or {}).items():
+            statuses = ", ".join(f"{s} {c}" for s, c in sorted(bucket["statuses"].items()))
+            print(f"    {job_type:<12} celkem {bucket['total']}: {statuses}")
+        domains = summary.get("domains", {})
+        print(f"    Povinné research domény: {domains.get('required_tasks_successful', 0)}/{domains.get('required_tasks', 0)} splněno "
+              f"(domén celkem {domains.get('total', 0)})")
+        for domain, bucket in (domains.get("by_domain") or {}).items():
+            statuses = ", ".join(f"{s} {c}" for s, c in sorted(bucket["statuses"].items()))
+            print(f"      {domain:<18} úloh {bucket['total']} (povinných {bucket['required']}): {statuses}")
+        not_ok = summary.get("required_jobs", {}).get("items", [])
+        if not_ok:
+            print("    Povinné joby bez SUCCESS:")
+            for item in not_ok:
+                note = " (přijato – viz policy research)" if item.get("accepted") else ""
+                print(f"      {item['job_type']} → {item['status']} (pokusy {item['attempts']}){note}")
+        reason_codes = summary.get("research_reason_codes", [])
+        if reason_codes:
+            print("    Research důvody (reason codes):")
+            for rc in reason_codes:
+                retriable = "opakovatelný" if rc.get("retriable") else "neopakovatelný"
+                print(f"      {rc['reason_code']} ({retriable}, stav {rc.get('result_status') or '?'})")
+        unresolved = summary.get("unresolved", {})
+        if unresolved.get("is_unresolved"):
+            print(f"    Běh UNRESOLVED – důvod: {unresolved.get('reason') or 'neuveden'}")
     else:
         print("    (Žádné joby.)")
 

@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional
 
 from app.research.models import ResearchTask, ResearchStatus, ClaimStatus
+from app.research.reason_codes import ResearchReason, reason_retriable
 from app.research.research_result import ResearchResult, ResearchMetrics
 from app.research.query_builder import QueryBuilder
 from app.research.source_registry import SourceRegistry
@@ -137,6 +138,84 @@ class ResearchEngine:
                 logging.getLogger(__name__).exception("Předfiltr zmínky týmu selhal (doména %s)", task.domain)
         return res, None, diag
 
+    @staticmethod
+    def _aggregate_search_diagnostics(diags) -> Dict[str, Any]:
+        """Součty strukturované diagnostiky přes všechny dotazy (TODO bod 2).
+        `diags` obsahuje None pro dotazy s chybou nebo legacy adapterem bez diagnostiky."""
+        totals = {
+            "raw_results": 0,
+            "unique_urls": 0,
+            "sport_filtered": 0,
+            "cutoff_filtered": 0,
+            "identity_passed": 0,
+            "queries_with_diagnostics": 0,
+            "diagnostics_available": False,
+            "drop_reasons": [],
+            "identity_dropped_samples": [],
+        }
+        for diag in diags:
+            if diag is None:
+                continue
+            totals["queries_with_diagnostics"] += 1
+            totals["diagnostics_available"] = True
+            totals["raw_results"] += getattr(diag, "raw_count", 0) or 0
+            totals["unique_urls"] += getattr(diag, "dedup_count", 0) or 0
+            totals["sport_filtered"] += getattr(diag, "sport_filtered_count", 0) or 0
+            totals["cutoff_filtered"] += getattr(diag, "cutoff_filtered_count", 0) or 0
+            totals["identity_passed"] += getattr(diag, "final_count", 0) or 0
+            reasons = getattr(diag, "drop_reasons", None) or []
+            totals["drop_reasons"].extend(reasons)
+            samples = getattr(diag, "identity_dropped_samples", None) or []
+            totals["identity_dropped_samples"].extend(samples)
+        totals["drop_reasons"] = totals["drop_reasons"][:10]
+        totals["identity_dropped_samples"] = totals["identity_dropped_samples"][:3]
+        return totals
+
+    def _build_diagnostics(self, metrics: ResearchMetrics, search_diag: Dict[str, Any],
+                           crawl_error_samples: List[str]) -> Dict[str, Any]:
+        return {
+            "search": {
+                "queries_planned": metrics.queries_count,
+                "queries_failed": metrics.queries_failed,
+                **search_diag,
+            },
+            "sources": {
+                "selected": metrics.sources_selected,
+                "crawled": metrics.sources_crawled,
+                "crawl_failed": metrics.crawl_failed_count,
+                "crawl_error_samples": crawl_error_samples[:3],
+                "documents_parsed": metrics.documents_parsed,
+            },
+            "claims": {
+                "extracted": metrics.claims_count,
+                "valid": metrics.valid_claims_count,
+                "conflicts": metrics.conflicts_count,
+            },
+        }
+
+    @staticmethod
+    def _derive_no_result_reason(task: ResearchTask, metrics: ResearchMetrics,
+                                 search_diag: Dict[str, Any]) -> tuple:
+        """TODO bod 8: strojově čitelný důvod obsahového/technického prázdného výsledku.
+        Vrací (ResearchReason, retriable) podle toho, KDE pipeline skončila naprázdno."""
+        from app.orchestrator.policies import ResearchPolicy
+
+        if metrics.sources_crawled == 0 and metrics.crawl_failed_count > 0:
+            return ResearchReason.SOURCE_FETCH_ERROR, True
+        if metrics.sources_selected > 0 and metrics.sources_crawled == 0:
+            return ResearchReason.SOURCE_FETCH_ERROR, True
+        if metrics.sources_crawled > 0 and metrics.documents_parsed == 0:
+            return ResearchReason.PARSE_ERROR, False
+        if metrics.documents_parsed > 0 and metrics.valid_claims_count == 0:
+            if task.domain in ResearchPolicy.NO_RESULT_ACCEPTED_DOMAINS:
+                return ResearchReason.LEGITIMATE_NOT_FOUND, False
+            return ResearchReason.INSUFFICIENT_EVIDENCE, False
+        if search_diag.get("diagnostics_available"):
+            if search_diag.get("raw_results", 0) == 0:
+                return ResearchReason.EMPTY_SEARCH, True
+            return ResearchReason.FILTERED_OUT, False
+        return ResearchReason.EMPTY_SEARCH, True
+
     def _search_parallel(self, task: ResearchTask, planned: List[Dict[str, Any]]) -> List[tuple]:
         """Spustí dotazy souběžně (`FAE_SEARCH_WORKERS`, výchozí 3; 1 = sekvenčně). Výsledky jsou ve
         stejném pořadí jako dotazy; DB zápisy a vyhazování chyb dělá volající v jednom vlákně.
@@ -172,6 +251,9 @@ class ResearchEngine:
 
         self.repository.mark_task_running(task.task_id, task.attempt_number)
         exec_id = self.repository.create_execution(exec_uuid, task.task_id, task.attempt_number)
+        search_diag: Dict[str, Any] = self._aggregate_search_diagnostics([])
+        first_search_error: Optional[Exception] = None
+        failed_queries = 0
 
         try:
             session_id = self.repository.create_session(
@@ -183,10 +265,11 @@ class ResearchEngine:
             search_results = []
             diag_warnings: List[str] = []
 
-            first_search_error: Optional[Exception] = None
             failed_queries = 0
+            query_diags = []
 
             for q, (res, search_err, diag) in zip(planned_queries, self._search_parallel(task, planned_queries)):
+                query_diags.append(diag)
                 if diag and hasattr(diag, "drop_reasons") and diag.drop_reasons:
                     diag_warnings.extend(diag.drop_reasons)
 
@@ -204,6 +287,14 @@ class ResearchEngine:
 
                 search_results.extend(res)
 
+            metrics.queries_failed = failed_queries
+            search_diag = self._aggregate_search_diagnostics(query_diags)
+            metrics.raw_results_count = search_diag["raw_results"]
+            metrics.unique_url_count = search_diag["unique_urls"]
+            metrics.sport_filtered_count = search_diag["sport_filtered"]
+            metrics.cutoff_filtered_count = search_diag["cutoff_filtered"]
+            metrics.identity_filtered_count = search_diag["identity_passed"]
+
             if first_search_error is not None and not search_results:
                 # všechny dotazy selhaly (SearXNG nedostupný) → skutečné FAILED se jménem výjimky
                 raise first_search_error
@@ -215,12 +306,16 @@ class ResearchEngine:
                 final_warnings = diag_warnings if diag_warnings else [
                     f"Vyhledávání nevrátilo žádné použitelné výsledky pro doménu '{task.domain}' (raw_count=0 nebo vše vyřazeno filtrem)."
                 ]
+                reason, retriable = self._derive_no_result_reason(task, metrics, search_diag)
                 return ResearchResult(
                     task_id=task.task_id,
                     execution_id=exec_uuid,
                     status=ResearchStatus.NO_RESULT,
                     warnings=final_warnings,
                     metrics=metrics,
+                    diagnostics=self._build_diagnostics(metrics, search_diag, []),
+                    reason_code=reason.value,
+                    retriable=retriable,
                 )
 
             selector_results = [
@@ -267,6 +362,9 @@ class ResearchEngine:
                     ],
                     sources_count=len(candidates),
                     metrics=metrics,
+                    diagnostics=self._build_diagnostics(metrics, search_diag, []),
+                    reason_code=ResearchReason.SOURCE_POLICY.value,
+                    retriable=False,
                 )
             crawled_docs = []
             for cand in candidates:
@@ -274,6 +372,7 @@ class ResearchEngine:
             # Stahování probíhá paralelně (sítť + Playwright jsou nejpomalejší část); DB zápisy,
             # zpracování dokumentů a metriky zůstávají v jednom vlákně a v původním pořadí kandidátů.
             crawl_results = self._crawl_parallel([cand["url"] for cand in candidates])
+            crawl_error_samples: List[str] = []
             for cand, crawl_res in zip(candidates, crawl_results):
                 if crawl_res.get("status") == "success":
                     metrics.sources_crawled += 1
@@ -281,6 +380,10 @@ class ResearchEngine:
                     if doc["quality"] == "VALID":
                         crawled_docs.append(doc)
                         metrics.documents_parsed += 1
+                else:
+                    metrics.crawl_failed_count += 1
+                    error = str(crawl_res.get("error") or crawl_res.get("status_code") or "neznámá chyba")[:120]
+                    crawl_error_samples.append(f"{(cand.get('url') or '')[:80]} ({error})")
 
             all_evidence = []
             subject_team = self.subject_team_name(task)
@@ -338,7 +441,10 @@ class ResearchEngine:
                 status = ResearchStatus.NO_RESULT
             metrics.duration_ms = int((time.time() - start_time) * 1000)
             self.repository.complete_execution(exec_id, status.value)
-            return ResearchResult(task_id=task.task_id, execution_id=exec_uuid, status=status, claims=claims, sources_count=metrics.sources_selected, documents_count=metrics.documents_parsed, evidence_count=len(all_evidence), conflicts_count=len(conflicted_claims), metrics=metrics)
+            reason = retriable = None
+            if status == ResearchStatus.NO_RESULT:
+                reason, retriable = self._derive_no_result_reason(task, metrics, search_diag)
+            return ResearchResult(task_id=task.task_id, execution_id=exec_uuid, status=status, claims=claims, sources_count=metrics.sources_selected, documents_count=metrics.documents_parsed, evidence_count=len(all_evidence), conflicts_count=len(conflicted_claims), metrics=metrics, diagnostics=self._build_diagnostics(metrics, search_diag, crawl_error_samples), reason_code=reason.value if reason else None, retriable=retriable)
 
         except Exception as e:
             # Běh M976: 8× FAILED s prázdnou chybou (výjimka s prázdným `str(e)`, nic v logu) → vždy typ výjimky + traceback.
@@ -346,4 +452,5 @@ class ResearchEngine:
             detail = f"{type(e).__name__}: {e}".rstrip(": ")
             self.repository.complete_execution(exec_id, "FAILED", detail)
             metrics.duration_ms = int((time.time() - start_time) * 1000)
-            return ResearchResult(task_id=task.task_id, execution_id=exec_uuid, status=ResearchStatus.FAILED, warnings=[detail], metrics=metrics)
+            reason = ResearchReason.ENGINE_OUTAGE if (first_search_error is not None or failed_queries) else None
+            return ResearchResult(task_id=task.task_id, execution_id=exec_uuid, status=ResearchStatus.FAILED, warnings=[detail], metrics=metrics, diagnostics=self._build_diagnostics(metrics, search_diag, []), reason_code=reason.value if reason else None, retriable=reason_retriable(reason) if reason else None)

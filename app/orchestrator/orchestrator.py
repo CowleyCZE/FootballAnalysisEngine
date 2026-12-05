@@ -386,6 +386,119 @@ class MasterOrchestrator:
             row_final = conn.execute("SELECT state FROM pipeline_runs WHERE run_id = ?", (run_id,)).fetchone()
         return row_final[0] if row_final else ""
 
+    def build_run_summary(self, run_id: str) -> Dict[str, Any]:
+        """Agreguje souhrn běhu s jmenovateli: počty zápasů/běhů/jobů, rozpad jobů
+        podle typu a stavu, coverage povinných domén research a důvod UNRESOLVED."""
+        if not run_id:
+            return {}
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            run = conn.execute(
+                "SELECT match_id, state, cycle, max_cycles, error_text FROM pipeline_runs WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+            if not run:
+                return {}
+            match_id = run["match_id"]
+            runs_for_match = conn.execute(
+                "SELECT COUNT(*) FROM pipeline_runs WHERE match_id = ?", (match_id,)
+            ).fetchone()[0]
+            jobs = conn.execute(
+                "SELECT id, job_id, job_type, status, attempts, payload_json, result_json, error_text "
+                "FROM jobs WHERE run_id = ? ORDER BY id",
+                (run_id,),
+            ).fetchall()
+            tasks = conn.execute(
+                "SELECT domain, status, required FROM research_tasks WHERE run_id = ?",
+                (run_id,),
+            ).fetchall()
+
+        jobs_by_type: Dict[str, Dict[str, Any]] = {}
+        required_not_successful = []
+        has_statistics_success = any(
+            j["job_type"] == "STATISTICS" and j["status"] == JobStatus.SUCCESS for j in jobs
+        )
+        research_reason_codes = []
+        for job in jobs:
+            job_type = str(job["job_type"])
+            status = str(job["status"].value if isinstance(job["status"], JobStatus) else job["status"])
+            bucket = jobs_by_type.setdefault(job_type, {"total": 0, "statuses": {}})
+            bucket["total"] += 1
+            bucket["statuses"][status] = bucket["statuses"].get(status, 0) + 1
+
+            payload = {}
+            if job["payload_json"]:
+                try:
+                    payload = json.loads(job["payload_json"])
+                except Exception:
+                    payload = {}
+            if payload.get("required", True) and status != "SUCCESS":
+                tolerated = has_statistics_success and job_type == "RESEARCH"
+                required_not_successful.append({
+                    "job_type": job_type,
+                    "status": status,
+                    "attempts": job["attempts"],
+                    "accepted": bool(tolerated),
+                    "error_text": (job["error_text"] or "")[:200] or None,
+                })
+
+            if job_type == "RESEARCH" and job["result_json"]:
+                try:
+                    result = json.loads(job["result_json"])
+                except Exception:
+                    result = None
+                if isinstance(result, dict) and result.get("reason_code"):
+                    research_reason_codes.append({
+                        "reason_code": str(result.get("reason_code")),
+                        "retriable": bool(result.get("retriable")),
+                        "result_status": str(result.get("status") or ""),
+                    })
+
+        tasks_by_domain: Dict[str, Dict[str, Any]] = {}
+        for task in tasks:
+            domain = str(task["domain"])
+            status = str(task["status"])
+            bucket = tasks_by_domain.setdefault(domain, {"total": 0, "required": 0, "statuses": {}})
+            bucket["total"] += 1
+            if task["required"]:
+                bucket["required"] += 1
+            bucket["statuses"][status] = bucket["statuses"].get(status, 0) + 1
+
+        required_tasks = [t for t in tasks if t["required"]]
+        required_tasks_successful = [t for t in required_tasks if str(t["status"]).upper() == "SUCCESS"]
+        state = str(run["state"])
+        error_text = run["error_text"]
+
+        return {
+            "run_id": run_id,
+            "match_id": match_id,
+            "state": state,
+            "cycle": run["cycle"],
+            "max_cycles": run["max_cycles"],
+            "counts": {
+                "matches": 1,
+                "runs_for_match": int(runs_for_match),
+                "jobs": len(jobs),
+                "research_tasks": len(tasks),
+            },
+            "jobs_by_type": jobs_by_type,
+            "required_jobs": {
+                "not_successful_count": len(required_not_successful),
+                "items": required_not_successful,
+            },
+            "research_reason_codes": research_reason_codes,
+            "domains": {
+                "total": len(tasks_by_domain),
+                "required_tasks": len(required_tasks),
+                "required_tasks_successful": len(required_tasks_successful),
+                "by_domain": tasks_by_domain,
+            },
+            "unresolved": {
+                "is_unresolved": state == MatchState.UNRESOLVED,
+                "reason": error_text if state == MatchState.UNRESOLVED else None,
+            },
+        }
+
     def _is_statistics_data_sufficient(self, jobs: List[Any], run_id: Optional[str] = None) -> bool:
         stat_jobs = [j for j in jobs if j["job_type"] == "STATISTICS" and j["status"] == JobStatus.SUCCESS]
         if not stat_jobs:

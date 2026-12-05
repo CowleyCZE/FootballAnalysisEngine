@@ -85,3 +85,27 @@ def test_required_absences_partial_still_fails(monkeypatch):
 def test_required_team_profile_without_result_still_fails(domain, monkeypatch):
     updates = _run("RESEARCH", {"required": True, "domain": domain}, {"status": "NO_RESULT"}, monkeypatch)
     assert updates[0][0] == JobStatus.FAILED
+
+
+def test_retriable_no_result_uses_bounded_retry(monkeypatch):
+    # TODO bod 8: EMPTY_SEARCH/ENGINE_OUTAGE/SOURCE_FETCH_ERROR (retriable=True) jdou do RETRY
+    # (backoff a max_attempts řídí jobs.store.finish), ne do finálního FAILED.
+    updates = _run("RESEARCH", {"required": True, "domain": "TEAM_PROFILE_HOME"},
+                   {"status": "NO_RESULT", "reason_code": "EMPTY_SEARCH", "retriable": True}, monkeypatch)
+    assert updates[0][0] == JobStatus.RETRY
+
+
+def test_content_no_result_without_retriable_still_fails(monkeypatch):
+    updates = _run("RESEARCH", {"required": True, "domain": "TEAM_PROFILE_HOME"},
+                   {"status": "NO_RESULT", "reason_code": "FILTERED_OUT", "retriable": False}, monkeypatch)
+    assert updates[0][0] == JobStatus.FAILED
+
+
+def test_failed_with_retriable_true_goes_to_retry(monkeypatch):
+    updates = _run("RESEARCH", {}, {"status": "FAILED", "error": "HTTP 403", "retriable": True}, monkeypatch)
+    assert updates[0][0] == JobStatus.RETRY
+
+
+def test_failed_with_retriable_false_stays_failed(monkeypatch):
+    updates = _run("RESEARCH", {}, {"status": "FAILED", "error": "x", "retriable": False}, monkeypatch)
+    assert updates[0][0] == JobStatus.FAILED

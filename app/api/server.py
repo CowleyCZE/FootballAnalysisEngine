@@ -277,6 +277,7 @@ def get_analysis_status(run_id: str):
 
         jobs = conn.execute("SELECT job_id, job_type, status, attempts, error_text, created_at, finished_at FROM jobs WHERE run_id = ?", (run_id,)).fetchall()
         jobs_list = [dict(j) for j in jobs]
+        summary = MasterOrchestrator(db_path=DB_PATH).build_run_summary(run_id)
 
         return {
             "run_id": run_id,
@@ -289,6 +290,7 @@ def get_analysis_status(run_id: str):
             "finished_at": run["finished_at"],
             "jobs_count": len(jobs_list),
             "jobs": jobs_list,
+            "summary": summary,
         }
     finally:
         conn.close()
@@ -379,12 +381,16 @@ def get_analysis_result(run_id: str, include_historical: bool = False):
 
         research_jobs = conn.execute("SELECT job_type, status, result_json, error_text FROM jobs WHERE run_id = ? AND job_type = 'RESEARCH'", (run_id,)).fetchall()
         research_diagnostics = []
+        research_reason_codes = []
         for rj in research_jobs:
             if rj["result_json"]:
                 try:
                     res_dict = json.loads(rj["result_json"])
-                    if isinstance(res_dict, dict) and res_dict.get("warnings"):
-                        research_diagnostics.extend(res_dict.get("warnings"))
+                    if isinstance(res_dict, dict):
+                        if res_dict.get("warnings"):
+                            research_diagnostics.extend(res_dict.get("warnings"))
+                        if res_dict.get("reason_code"):
+                            research_reason_codes.append(res_dict["reason_code"])
                 except Exception:
                     pass
 
@@ -404,6 +410,7 @@ def get_analysis_result(run_id: str, include_historical: bool = False):
             "audit": audit_res,
             "audit_issues": [dict(iss) for iss in audit_issues],
             "research_diagnostics": research_diagnostics,
+            "research_reason_codes": research_reason_codes,
             "warnings": warnings,
             "finished_at": run["finished_at"],
         }

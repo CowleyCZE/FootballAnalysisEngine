@@ -26,13 +26,21 @@ def test_menu_shows_top3_scores_and_prior_warning(tmp_path, monkeypatch, capsys)
                    score_probabilities_json, sample_size, factors_json)
                VALUES (1, 'RUN-1', '2026-11-01T10:00:00+00:00', 'poisson-dc-context-v4', 1.7, 1.1, 2, 1,
                        0.5, 0.25, 0.25, ?, 3, ?)""",
-            (json.dumps(scores), json.dumps({"prior_only": True})),
+            (json.dumps(scores), json.dumps({
+                "prior_only": True,
+                "modal_score": "1-1",
+                "modal_score_probability": 0.12,
+                "tip_outcome": "home",
+                "tip_is_modal_score": False,
+            })),
         )
 
     monkeypatch.setattr("builtins.input", lambda _prompt="": "1")
     menu.show_analysis_results()
     out = capsys.readouterr().out
 
+    assert "Tip skóre (nejpravděpodobnější výsledek 1X2): 2:1" in out
+    assert "Nejpravděpodobnější přesné skóre: 1:1 (12.0%)" in out
     assert "Top-3 skóre: 2:1 (15.0%), 1:1 (12.0%), 1:0 (11.0%)" in out
     assert "0:0" not in out.split("Top-3 skóre:")[1].splitlines()[0]
     assert "Pouze prior" in out

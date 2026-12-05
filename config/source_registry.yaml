@@ -23,7 +23,7 @@ domains:
     type: official_club
   arsenal.com:
     type: official_club
-  chelsea.com:
+  chelseafc.com:
     type: official_club
   premierleague.com:
     type: official_league
@@ -71,7 +71,7 @@ domains:
     type: official_club
   sigmafotbal.cz:
     type: official_club
-  dynamo.cz:
+  dynamocb.cz:
     type: official_club
   fkpardubice.cz:
     type: official_club
