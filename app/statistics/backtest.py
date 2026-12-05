@@ -5,8 +5,8 @@ vstupy jako ve StatisticalEngine, cutoff = výkop), a porovná se se skutečným
 Metriky: úspěšnost 1-X-2, Brier score, log-loss, zásah přesného skóre, MAE gólů a Brier skill
 proti klimatologii (konstantní frekvence výsledků).
 
-Ladění je časově rozdělené (první 70 % zápasů = ladění, posledních 30 % = holdout), aby se model
-nepřeučil. Konfigurace se zapíše jen s příznakem --write-config a jen když zlepšení potvrdí holdout.
+Ladění je časově rozdělené na tři části (56 % vývoj, 14 % validace, 30 % nedotčený test). Konfigurace se
+zapíše jen s příznakem --write-config a jen když zlepšení potvrdí validační část; test se k výběru nepoužívá.
 
 Použití:
     python -m app.statistics.backtest --db database/football.db --competition "Chance Liga"
@@ -30,8 +30,9 @@ from app.statistics.score_predictor import ExactScorePredictor
 
 HISTORY_LIMIT = 20
 H2H_LIMIT = 8
-TRAIN_FRACTION = 0.70
-MIN_HOLDOUT = 30  # méně zápasů v holdoutu = výsledek je jen šum, konfigurace se nezapíše
+TRAIN_FRACTION = 0.56  # vývojová část (výběr parametrů)
+VALID_FRACTION = 0.14  # validační část rozhoduje o zápisu configu
+MIN_HOLDOUT = 30  # méně zápasů v validační části = výsledek je jen šum, konfigurace se nezapíše
 MIN_IMPROVEMENT = 0.001  # minimální zlepšení Brier score na holdoutu
 
 DEFAULT_GRID: Dict[str, Sequence[float]] = {
@@ -402,20 +403,30 @@ def refine_extended(train: Sequence[Mapping[str, Any]], start: Mapping[str, floa
 
 
 def tune(inputs: Sequence[Mapping[str, Any]], grid: Optional[Mapping[str, Sequence[float]]] = None,
-         train_fraction: float = TRAIN_FRACTION, extended: bool = False,
-         extended_grid: Optional[Mapping[str, Sequence[float]]] = None) -> Dict[str, Any]:
+         train_fraction: float = TRAIN_FRACTION, valid_fraction: float = VALID_FRACTION,
+         extended: bool = False, extended_grid: Optional[Mapping[str, Sequence[float]]] = None) -> Dict[str, Any]:
+    """Ladění na časově oddělených částech: vývoj (výběr parametrů), validace (rozhodnutí o zápisu), nedotčený test."""
     grid = dict(grid or DEFAULT_GRID)
-    ordered = sorted(inputs, key=lambda i: (str(i["scheduled_at"]), int(i["match_id"])))
-    split = int(len(ordered) * train_fraction)
-    train, holdout = ordered[:split], ordered[split:]
+    ordered = sorted(inputs, key=lambda i: (str(i.get("scheduled_at") or ""), int(i["match_id"])))
+    train_end = int(len(ordered) * train_fraction)
+    valid_end = int(len(ordered) * (train_fraction + valid_fraction))
+    train, valid, test = ordered[:train_end], ordered[train_end:valid_end], ordered[valid_end:]
     defaults = dict(ExactScorePredictor._DEFAULT_PARAMS)
 
-    default_train = evaluate(train)
-    default_holdout = evaluate(holdout)
+    def period(items: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+        if not items:
+            return {"n": 0, "from": None, "to": None}
+        times = [str(i.get("scheduled_at") or "") for i in items]
+        return {"n": len(items), "from": min(times), "to": max(times)}
+
     result: Dict[str, Any] = {
-        "n_train": len(train), "n_holdout": len(holdout),
-        "default_params": defaults, "default_train": default_train, "default_holdout": default_holdout,
-        "recommended": False, "best_params": None,
+        "n_train": len(train), "n_valid": len(valid), "n_holdout": len(test), "n_total": len(ordered),
+        "periods": {"train": period(train), "valid": period(valid), "test": period(test)},
+        "split_fractions": {"train": train_fraction, "valid": valid_fraction},
+        "grid": {k: list(v) for k, v in grid.items()},
+        "default_params": defaults, "default_train": evaluate(train),
+        "default_valid": evaluate(valid), "default_test": evaluate(test),
+        "recommended": False, "best_params": None, "test_untouched": True,
     }
     if len(train) < 20 or not train:
         result["note"] = "Příliš málo zápasů pro ladění (potřeba aspoň 20 v tréninkové části)."
@@ -436,30 +447,35 @@ def tune(inputs: Sequence[Mapping[str, Any]], grid: Optional[Mapping[str, Sequen
         best_params = refine_extended(train, best_params, extended_grid)
         result["extended"] = True
     tuned_train = evaluate(train, best_params)
-    tuned_holdout = evaluate(holdout, best_params)
-    result.update({"best_params": best_params, "tuned_train": tuned_train, "tuned_holdout": tuned_holdout})
-    if holdout and tuned_holdout.get("n", 0) >= MIN_HOLDOUT:
-        gain = default_holdout["brier"] - tuned_holdout["brier"]
-        result["holdout_brier_gain"] = round(gain, 5)
+    tuned_valid = evaluate(valid, best_params)
+    result.update({"best_params": best_params, "tuned_train": tuned_train, "tuned_valid": tuned_valid})
+    # Nedotčený test: jen informativní srovnání default/tuned na části, kterou výběr parametrů nepoužil.
+    result["tuned_test"] = evaluate(test, best_params)
+    if valid and tuned_valid.get("n", 0) >= MIN_HOLDOUT:
+        gain = result["default_valid"]["brier"] - tuned_valid["brier"]
+        result["valid_brier_gain"] = round(gain, 5)
         result["recommended"] = bool(gain >= MIN_IMPROVEMENT and {**defaults, **best_params} != defaults)
         if not result["recommended"]:
-            result["note"] = "Ladění nezlepšilo holdout – výchozí parametry zůstávají."
+            result["note"] = "Ladění nezlepšilo validační část – výchozí parametry zůstávají."
     else:
-        result["note"] = f"Holdout má méně než {MIN_HOLDOUT} zápasů – konfigurace se nezapisuje."
+        result["note"] = f"Validace má méně než {MIN_HOLDOUT} zápasů – konfigurace se nezapisuje."
     return result
 
 
 def write_config(path: str, tuning: Mapping[str, Any], competition: Optional[str]) -> bool:
-    """Zapíše config/model_params.yaml jen při potvrzeném zlepšení na holdoutu."""
+    """Zapíše config/model_params.yaml jen při potvrzeném zlepšení na validační části."""
     if not tuning.get("recommended") or not tuning.get("best_params"):
         return False
     import yaml
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "competition": competition,
-        "n_train": tuning["n_train"], "n_holdout": tuning["n_holdout"],
-        "holdout_brier_default": tuning["default_holdout"]["brier"],
-        "holdout_brier_tuned": tuning["tuned_holdout"]["brier"],
+        "n_train": tuning["n_train"], "n_valid": tuning["n_valid"], "n_holdout": tuning["n_holdout"],
+        "n_total": tuning["n_total"],
+        "valid_brier_default": tuning["default_valid"]["brier"],
+        "valid_brier_tuned": tuning["tuned_valid"]["brier"],
+        "periods": tuning["periods"],
+        "grid": tuning.get("grid", {}),
         "params": {k: float(v) for k, v in tuning["best_params"].items()},
     }
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -486,7 +502,8 @@ def retune_hint(matches_now: int, config_path: str = "config/model_params.yaml",
         import yaml
         with open(config_path, "r", encoding="utf-8") as handle:
             data = yaml.safe_load(handle) or {}
-        tuned_on = int(data.get("n_train", 0)) + int(data.get("n_holdout", 0))
+        total = data.get("n_total")
+        tuned_on = int(total) if total else int(data.get("n_train", 0)) + int(data.get("n_holdout", 0))
     except (OSError, ValueError, TypeError, AttributeError):
         tuned_on = None
     if not tuned_on:
@@ -542,7 +559,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.tune or args.tune_extended:
         tuning = tune(inputs, extended=args.tune_extended)
         report["tuning"] = tuning
-        print(f"  Ladění: train {tuning['n_train']} / holdout {tuning['n_holdout']}, "
+        print(f"  Ladění: train {tuning['n_train']} / validace {tuning['n_valid']} / test {tuning['n_holdout']}, "
               f"doporučeno: {tuning['recommended']} {tuning.get('note', '')}")
         if tuning.get("best_params"):
             print(f"  Nejlepší parametry: {tuning['best_params']}")

@@ -206,7 +206,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Walk-forward backtest rozšířen (app/statistics/backtest.py: walk_forward_report): časově oddělený vývoj/validace/nedotčený test (56/14/30 %, bez překryvu, cutoff = výkop), expandující ligový baseline 1-X-2, kalibrační křivky, bootstrap intervaly nejistoty (pevný seed), výsledky po sezonách (build_inputs nově čte matches.season) a dostupnost kurzového baseline (číslová se jen při historických kurzech v DB). Tuned parametry se vyhodnotí na nedotčeném testu, pokud existuje config/model_params.yaml. Report zapisuje klíč walk_forward do docs/backtest_report.json. Ověřeno: 9 nových testů (tests/statistics/test_backtest_walk_forward.py), sada tests/ mimo crawler 894 passed; reprodukovatelnost potvrzena (stejný seed → identický walk_forward report). Pre-existing selhání mimo rozsah: test_form_ewma, chybějící tqdm v crawler testech.
 
-15. [ ] Zabránit přeučení při ladění parametrů (P2, typ: chyba logiky)
+15. [x] Zabránit přeučení při ladění parametrů (P2, typ: chyba logiky)
 
    Soubor/funkce: `app/statistics/backtest.py:tune`; `config/model_params.yaml`
 
@@ -218,7 +218,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 14
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: Ladění rozděleno do tří časově oddělených částí bez překryvu (56 % vývoj = výběr parametrů, 14 % validace = jediné rozhodnutí o zápisu configu, 30 % nedotčený test = jen informativní srovnání default/tuned, nikdy se nepoužije k výběru). Config zapisuje výhradně zlepšení potvrzené na validační části (valid_brier_gain >= MIN_IMPROVEMENT, min. 30 zápasů). Report i config verzují: hranice období (periods), split frakce, mřížka parametrů (grid), n_train/n_valid/n_holdout/n_total. retune_hint preferuje n_total se zpětnou kompatibilitou starých configů. Testy potvrdily pořadí dat, nepřekryv period (test_backtest_tune_split.py: 5 testů, včetně kontroly, že rozhodnutí o doporučení neovlivní výsledky testovací části) a srovnání default/tuned na nové nepoužené periodě. Sada tests/ mimo crawler: 899 passed (jen pre-existing selhání test_form_ewma).
 
 16. [ ] Vytvořit a ověřit kalibrační artefakt 1X2 (P2, typ: chybějící funkce)
 

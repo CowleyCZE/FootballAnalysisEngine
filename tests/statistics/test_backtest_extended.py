@@ -104,8 +104,13 @@ def test_main_refreshes_retune_hint_after_config_write(tmp_path, monkeypatch, ca
         "baseline_brier": 0.64, "brier_skill": 0.06, "exact_score_hit": 0.11, "goals_mae": 0.94})
     monkeypatch.setattr(backtest, "live_feedback_summary", lambda db: {"count": 0})
     monkeypatch.setattr(backtest, "tune", lambda items, extended=False: {
-        "n_train": 426, "n_holdout": 183, "recommended": True, "best_params": {"DC_RHO": 0.0},
-        "default_holdout": {"brier": 0.61694}, "tuned_holdout": {"brier": 0.61588}})
+        "n_train": 426, "n_valid": 87, "n_holdout": 96, "n_total": 609, "recommended": True,
+        "best_params": {"DC_RHO": 0.0},
+        "default_valid": {"brier": 0.61694}, "tuned_valid": {"brier": 0.61588},
+        "periods": {"train": {"n": 426, "from": "a", "to": "b"},
+                    "valid": {"n": 87, "from": "b", "to": "c"},
+                    "test": {"n": 96, "from": "c", "to": "d"}},
+        "grid": {"DC_RHO": [0.0]}})
     rc = backtest.main(["--db", "x.db", "--tune-extended", "--write-config",
                         "--config-path", str(cfg), "--report", str(report_path)])
     assert rc == 0

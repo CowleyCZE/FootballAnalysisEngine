@@ -3,6 +3,7 @@ import sqlite3
 from datetime import datetime, timedelta
 
 import pytest
+import yaml
 
 from app.database.schema import initialize_database
 from app.statistics import backtest
@@ -177,19 +178,28 @@ def test_tune_returns_split_and_never_recommends_without_holdout_gain(tmp_path):
     db = _league(_db(tmp_path))
     inputs = backtest.build_inputs(db, "TestLiga", min_history=5)
     result = backtest.tune(inputs, grid={"DC_RHO": (-0.08, 0.0), "HOME_ADV_NO_SPLIT": (1.04, 1.08)})
-    assert result["n_train"] + result["n_holdout"] == len(inputs)
+    assert result["n_train"] + result["n_valid"] + result["n_holdout"] == len(inputs)
     assert result["best_params"] is not None
     if result["recommended"]:
-        assert result["holdout_brier_gain"] >= backtest.MIN_IMPROVEMENT
+        assert result["valid_brier_gain"] >= backtest.MIN_IMPROVEMENT
     assert ExactScorePredictor.DC_RHO == -0.08
 
 
 def test_write_config_only_when_recommended(tmp_path):
     path = str(tmp_path / "model_params.yaml")
     assert backtest.write_config(path, {"recommended": False}, "X") is False
-    tuning = {"recommended": True, "best_params": {"HOME_ADV_SPLIT": 1.06}, "n_train": 70, "n_holdout": 30,
-              "default_holdout": {"brier": 0.6}, "tuned_holdout": {"brier": 0.59}}
+    tuning = {"recommended": True, "best_params": {"HOME_ADV_SPLIT": 1.06}, "n_train": 70, "n_valid": 20,
+              "n_holdout": 30, "n_total": 120, "default_valid": {"brier": 0.6}, "tuned_valid": {"brier": 0.59},
+              "periods": {"train": {"n": 70, "from": "a", "to": "b"},
+                          "valid": {"n": 20, "from": "b", "to": "c"},
+                          "test": {"n": 30, "from": "c", "to": "d"}},
+              "grid": {"HOME_ADV_SPLIT": [1.06]}}
     assert backtest.write_config(path, tuning, "X") is True
     from app.statistics.score_predictor import load_tuned_params
     assert load_tuned_params(path) == {"HOME_ADV_SPLIT": 1.06}
     assert ExactScorePredictor.HOME_ADV_SPLIT == 1.06
+    saved = yaml.safe_load(open(path, encoding="utf-8"))
+    assert saved["n_total"] == 120
+    assert saved["valid_brier_tuned"] == 0.59
+    assert saved["periods"]["test"]["to"] == "d"
+    assert saved["grid"] == {"HOME_ADV_SPLIT": [1.06]}
