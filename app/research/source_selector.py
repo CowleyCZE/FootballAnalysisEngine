@@ -55,7 +55,9 @@ class SourceSelector:
             ''
         ))
 
-    def select_candidates(self, search_results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def select_candidates(self, search_results: List[Dict[str, Any]],
+                          avoid_publishers=None) -> List[Dict[str, Any]]:
+        avoid = set(avoid_publishers or [])
         candidates = []
 
         # SearchEngine supplies the primary relevance signal. SourceSelector
@@ -73,6 +75,8 @@ class SourceSelector:
             info = self.registry.get_domain_info(url)
             score = self._calculate_score(info["authority"], res)
             publisher_id = self.registry.get_publisher_id(url) if hasattr(self.registry, "get_publisher_id") else info["domain"]
+            if avoid and publisher_id in avoid:
+                continue
 
             candidate = {
                 "url": url,

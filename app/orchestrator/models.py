@@ -38,6 +38,9 @@ class TaskRequirement(BaseModel):
     capabilities_required: List[str] = Field(default_factory=list)
     depends_on: List[str] = Field(default_factory=list)
     subject_team_id: Optional[int] = None
+    repair_strategy: Optional[str] = None
+    attempt_number: int = 1
+    avoid_sources: List[str] = Field(default_factory=list)
 
 
 class ResearchManifest(BaseModel):

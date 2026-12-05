@@ -46,7 +46,14 @@ class QueryBuilder:
                 except KeyError:
                     continue
 
-        return self._deduplicate_queries(self._interleave_by_type(queries, domain_templates))
+        queries = self._deduplicate_queries(self._interleave_by_type(queries, domain_templates))
+        # TODO bod 7: opravný pokus (attempt_number > 1) rotuje pořadí dotazů, aby
+        # truncation na `max_queries` vybral jinou variantu než předchozí běh.
+        variant = max(1, int(getattr(task, "attempt_number", 1) or 1))
+        if variant > 1 and len(queries) > 1:
+            offset = (variant - 1) % len(queries)
+            queries = queries[offset:] + queries[:offset]
+        return queries
 
     def _interleave_by_type(self, queries: List[Dict[str, str]], domain_templates: Dict[str, Any]) -> List[Dict[str, str]]:
         """Prokládá skupiny dotazů (round-robin) v pořadí TYPE_ORDER.

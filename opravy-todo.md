@@ -94,7 +94,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 dokončeno. `get_publisher_id` nyní normalizuje vydavatele: subdoména registrované domény → registrovaná doména (sport.idnes.cz → idnes.cz), neznámé hosty → základní registrable doména včetně vícedílných přípon (co.uk…), takže dva hosty téhož vydavatele už neprojdou jako dva nezávislé důkazy jen kvůli subdoméně; registrované subdoménové položky (isport.blesk.cz) zůstávají stabilní. Webově ověřeny oficiální domény v `config/source_registry.yaml`: `chelsea.com` → `chelseafc.com` a `dynamo.cz` → `dynamocb.cz` opraveny (chelsea.com ani dynamo.cz nejsou oficiální kluby); sfc.cz (SFC Opava) i fczbrno.cz (Zbrojovka Brno) potvrzeny jako správné. Obsahová kontrola týmu zůstává v SearchEngine – test dokládá, že registrovaná autorita (uefa.com) sám nepustí článek o jiném týmu (drop se objeví v identity_dropped_samples). Ověřeno 8 testy v `tests/search/test_source_registry.py`; regrese 408 testů search/research/workers/orchestrator prošla.
 
-7. [ ] Změnit opravnou strategii po nulovém profilu (P1, typ: chyba logiky)
+7. [x] Změnit opravnou strategii po nulovém profilu (P1, typ: chyba logiky)
 
    Soubor/funkce: `app/orchestrator/orchestrator.py:_coverage_repair_tasks`; `app/orchestrator/research_planner.py:ResearchPlanner.create_plan`
 
@@ -106,7 +106,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 2, 5, 6
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno. `_coverage_repair_tasks` nyní klasifikuje důvod předchozího výsledu z `reason_code` a diagnostiky (bod 8) a volí odlišnou strategii: technické chyby enginu (`EMPTY_SEARCH`/`ENGINE_OUTAGE`/`SOURCE_FETCH_ERROR`, resp. FAILED bez reason code) → BACKOFF – existující job se přeplánuje na `RETRY` s omezeným exponenciálním backoffem (60×2^(pokus-1), max 300 s, respektuje `max_attempts`) místo duplicitního repair jobu; nerelevantní výsledky (`INSUFFICIENT_EVIDENCE`, `PARSE_ERROR`, `FILTERED_OUT`, neznámý důvod) → QUERY_VARIANT – repair task nese `attempt_number` a `QueryBuilder` rotuje pořadí dotazů, takže truncation na `max_queries` vybere jinou variantu; nedostupný zdroj (`SOURCE_POLICY`) → ALTERNATE_SOURCE – repair task nese `avoid_sources` (vydavatelé z crawl_error_samples) a `SourceSelector.select_candidates` je vynechá; `LEGITIMATE_NOT_FOUND` i vyčerpané retry → SKIP (znovu se nespouštějí, běh poctivě skončí UNRESOLVED s konkrétním důvodem). Profil bez důkazů se nadále nikdy neoznačí za úspěch (neměněno). Ověřeno 6 novými testy `tests/orchestrator/test_repair_strategy.py` (klasifikace, backoff přes existující job, query varianta, avoid vydavatelé, SKIP, payload), rotace dotazů 3 testy `tests/research/test_query_variant.py`, vynechání vydavatelů 1 testem v `tests/research/test_source_selector.py` a regresně 579 testy research/search/workers/orchestrator/api/statistics/daemon/menu.
 
 8. [x] Oddělit technickou chybu vyhledávání od obsahového `NO_RESULT` (P1, typ: chyba funkce)
 

@@ -344,7 +344,8 @@ class ResearchEngine:
                 if existing is None or result.get("relevance", 0) > existing.get("relevance", 0):
                     unique_selector_results[url] = result
 
-            candidates = self.source_selector.select_candidates(list(unique_selector_results.values()))
+            candidates = self.source_selector.select_candidates(
+                list(unique_selector_results.values()), avoid_publishers=task.avoid_sources)
             metrics.sources_selected = len(candidates)
             publisher_ids = {c.get("publisher_id") for c in candidates if c.get("publisher_id")}
             min_sources = int(strategy.get("min_sources", 1))

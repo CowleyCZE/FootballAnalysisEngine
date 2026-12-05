@@ -223,6 +223,7 @@ class ResearchWorker:
                 venue=ctx["venue"],
                 attempt_number=attempt_number,
                 subject_team_id=int(payload["subject_team_id"]) if payload.get("subject_team_id") is not None else None,
+                avoid_sources=[str(s) for s in (payload.get("avoid_sources") or [])],
             )
 
             result = self.engine.execute(task)

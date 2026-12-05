@@ -46,6 +46,7 @@ class ResearchTask:
     venue: Optional[str] = None
     attempt_number: int = 1
     subject_team_id: Optional[int] = None
+    avoid_sources: Optional[List[str]] = None
 
 @dataclass
 class Evidence:

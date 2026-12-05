@@ -2,7 +2,7 @@ import json
 import sqlite3
 import uuid
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, Optional, List
 
 from app.orchestrator.config import PipelineConfig
@@ -13,6 +13,7 @@ from app.orchestrator.match_resolver import parse_to_utc
 from app.orchestrator.research_planner import ResearchPlanner
 from app.orchestrator.coverage import CoverageEngine
 from app.orchestrator.models import AnalysisRequest, MatchIdentity, TaskRequirement
+from app.search.source_registry import SearchSourceRegistry as _PublisherRegistry
 from app.database.team_identity import get_or_create_team
 
 logger = logging.getLogger(__name__)
@@ -246,6 +247,9 @@ class MasterOrchestrator:
                     "capabilities_required": task.capabilities_required,
                     "worker_capability": job_type,
                     "db_path": self.db_path,
+                    "attempt_number": int(task.attempt_number or 1),
+                    "repair_strategy": task.repair_strategy,
+                    "avoid_sources": list(task.avoid_sources or []),
                 }
                 job_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "football-analysis:%s:%s" % (run_id, task.task_uuid)))
                 fingerprint = self.queue.generate_fingerprint(job_type, match_id, payload, run_id)
@@ -762,7 +766,9 @@ class MasterOrchestrator:
                             self.state_machine.transition_to(run_id, MatchState.RESEARCHING, f"Coverage check failed ({reasons}) - cycle {cycle}")
                             match_ident = self._get_match_identity_from_id(match_id, data_cutoff_at=run_cutoff_dt)
                             if match_ident:
-                                task_reqs = self._coverage_repair_tasks(run_id, cycle, reasons, readiness.missing_domains, match_ident)
+                                task_reqs = self._coverage_repair_tasks(
+                                    run_id, cycle, reasons, readiness.missing_domains, match_ident,
+                                    research_jobs_by_domain=self._latest_research_jobs_by_domain(run_id))
                                 self._dispatch_research_tasks(task_reqs, match_id, run_id, match_ident)
                         else:
                             self.state_machine.transition_to(run_id, MatchState.UNRESOLVED, f"Coverage check failed and max cycles reached: {reasons}")
@@ -873,14 +879,106 @@ class MasterOrchestrator:
                 else:
                     self.state_machine.transition_to(run_id, MatchState.UNRESOLVED, f"Finalizing failed coverage check: {', '.join(readiness.blocking_reasons)}")
 
+    RETRIABLE_REASON_CODES = {"EMPTY_SEARCH", "ENGINE_OUTAGE", "SOURCE_FETCH_ERROR"}
+    SKIP_REASON_CODES = {"LEGITIMATE_NOT_FOUND"}
+    ALTERNATE_SOURCE_REASON_CODES = {"SOURCE_POLICY"}
+
     @staticmethod
-    def _coverage_repair_tasks(run_id: str, cycle: int, reasons: str, missing_domains: List[str],
-                               match_ident: MatchIdentity) -> List[TaskRequirement]:
-        """Opravné tasky při neúspěné coverage: znovu se spustí každá chybějící povinná doména (běh M979_3ef7:
-        TEAM_PROFILE_HOME skončil NO_RESULT a dřívější opravný task GENERAL ho nikdy nemohl doplnět) + obecný GENERAL."""
+    def _classify_repair_strategy(job: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """Klasifikuje opravnou strategii z důvodu předchozího výsledku (TODO bod 7).
+
+        Technické chyby enginu → BACKOFF (omezený backoff existujícího jobu),
+        nerelevantní výsledky → QUERY_VARIANT (rotace dotazů), nedostupný zdroj →
+        ALTERNATE_SOURCE (vynechat selhané vydavatele), LEGITIMATE_NOT_FOUND →
+        SKIP (retry nepomůže, běh poctivě skončí UNRESOLVED s konkrétním důvodem)."""
+        if not job:
+            return {"strategy": "QUERY_VARIANT", "attempt_number": 1, "avoid_sources": [],
+                    "reason_code": None, "job_id": None, "attempts": 0, "exhausted": False}
+        result: Dict[str, Any] = {}
+        raw_result = job.get("result_json")
+        if raw_result:
+            try:
+                result = json.loads(raw_result) if isinstance(raw_result, str) else dict(raw_result)
+            except Exception:
+                result = {}
+        reason = str(result.get("reason_code") or "")
+        status = str(job.get("status") or "")
+        attempts = int(job.get("attempts") or 0)
+        max_attempts = int(job.get("max_attempts") or 3)
+        job_id = job.get("job_id")
+        base = {"reason_code": reason or None, "job_id": job_id, "attempts": attempts, "exhausted": False}
+        if reason in MasterOrchestrator.SKIP_REASON_CODES:
+            return {**base, "strategy": "SKIP", "attempt_number": attempts + 1, "avoid_sources": []}
+        if reason in MasterOrchestrator.RETRIABLE_REASON_CODES or (not reason and status in ("FAILED", "CANCELLED")):
+            if attempts >= max_attempts:
+                return {**base, "strategy": "SKIP", "attempt_number": attempts, "avoid_sources": [],
+                        "exhausted": True}
+            return {**base, "strategy": "BACKOFF", "attempt_number": attempts + 1, "avoid_sources": []}
+        avoid: List[str] = []
+        if reason in MasterOrchestrator.ALTERNATE_SOURCE_REASON_CODES:
+            samples = ((result.get("diagnostics") or {}).get("sources") or {}).get("crawl_error_samples") or []
+            registry = _PublisherRegistry()
+            for sample in samples:
+                url = str(sample).split(" ", 1)[0]
+                publisher = registry.get_publisher_id(url) if url else ""
+                if publisher and publisher not in avoid:
+                    avoid.append(publisher)
+            return {**base, "strategy": "ALTERNATE_SOURCE", "attempt_number": attempts + 1,
+                    "avoid_sources": avoid}
+        return {**base, "strategy": "QUERY_VARIANT", "attempt_number": attempts + 1, "avoid_sources": []}
+
+    def _latest_research_jobs_by_domain(self, run_id: str) -> Dict[str, Dict[str, Any]]:
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT job_id, status, attempts, max_attempts, payload_json, result_json FROM jobs "
+                "WHERE run_id = ? AND job_type = 'RESEARCH' ORDER BY id",
+                (run_id,),
+            ).fetchall()
+        by_domain: Dict[str, Dict[str, Any]] = {}
+        for row in rows:
+            try:
+                payload = json.loads(row["payload_json"] or "{}")
+            except Exception:
+                continue
+            domain = str(payload.get("domain") or "")
+            if domain:
+                by_domain[domain] = dict(row)
+        return by_domain
+
+    def _rearm_research_job_backoff(self, job_id: str, attempts: int) -> bool:
+        delay = min(300, 60 * (2 ** max(0, attempts - 1)))
+        next_attempt = (datetime.now(timezone.utc) + timedelta(seconds=delay)).isoformat()
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.execute(
+                "UPDATE jobs SET status='RETRY', next_attempt_at=?, worker_id=NULL, finished_at=NULL "
+                "WHERE job_id=? AND status IN ('FAILED','CANCELLED') AND attempts < max_attempts",
+                (next_attempt, job_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def _coverage_repair_tasks(self, run_id: str, cycle: int, reasons: str, missing_domains: List[str],
+                               match_ident: MatchIdentity,
+                               research_jobs_by_domain: Optional[Dict[str, Dict[str, Any]]] = None) -> List[TaskRequirement]:
+        """Opravné tasky při neúspěšné coverage se strategií dle diagnostiky (bod 7).
+
+        Chybějící povinná doména se znovu spustí s rotovanými dotazy (QUERY_VARIANT)
+        nebo s vynecháním selhaných vydavatelů (ALTERNATE_SOURCE); technické chyby
+        enginu dostanou omezený backoff přes existující job (BACKOFF) a domény s
+        důkazně chybějícími informacemi (LEGITIMATE_NOT_FOUND) i vyčerpané retry se
+        znovu nespouštějí – běh poctivě skončí UNRESOLVED s konkrétním důvodem."""
+        if research_jobs_by_domain is None:
+            research_jobs_by_domain = self._latest_research_jobs_by_domain(run_id)
         tasks: List[TaskRequirement] = []
         for domain in missing_domains or []:
             if domain in ("STATISTICS", "GENERAL"):
+                continue
+            classification = self._classify_repair_strategy(research_jobs_by_domain.get(domain))
+            if classification["strategy"] == "SKIP":
+                continue
+            if classification["strategy"] == "BACKOFF" and classification["job_id"]:
+                self._rearm_research_job_backoff(classification["job_id"], classification["attempts"])
                 continue
             task_type = "NEWS_COLLECTION" if domain.startswith(("TEAM_PROFILE", "ABSENCES_")) else "FACT_COLLECTION"
             subject = (match_ident.home_team_id if domain.endswith("_HOME")
@@ -889,11 +987,14 @@ class MasterOrchestrator:
                 task_uuid=f"REPAIR-COVERAGE-{run_id}-{cycle}-{uuid.uuid4().hex[:6]}",
                 domain=domain,
                 task_type=task_type,
-                description=f"Opakuj research domény {domain} (chybějící coverage): {reasons}",
+                description=f"Opakuj research domény {domain} (chybějící coverage, strategie {classification['strategy']}): {reasons}",
                 priority=90,
                 required=False,
                 capabilities_required=["SEARCH", "CRAWL"],
                 subject_team_id=subject,
+                repair_strategy=classification["strategy"],
+                attempt_number=classification["attempt_number"],
+                avoid_sources=classification["avoid_sources"],
             ))
         tasks.append(TaskRequirement(
             task_uuid=f"REPAIR-COVERAGE-{run_id}-{cycle}-{uuid.uuid4().hex[:6]}",

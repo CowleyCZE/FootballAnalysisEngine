@@ -88,3 +88,20 @@ def test_selector_exposes_publisher_identity():
         }
     ])
     assert selected[0]["publisher_id"] == "official-publisher"
+
+
+def test_selector_avoids_failed_publishers_on_repair_attempt():
+    selector = SourceSelector(FakeRegistry(), max_per_domain=3)
+
+    results = [
+        {"url": "https://news.example/a", "title": "News A", "content": "x", "relevance": 90},
+        {"url": "https://official.example/b", "title": "Official B", "content": "x", "relevance": 80},
+    ]
+
+    selected = selector.select_candidates(results)
+    assert {c["publisher_id"] for c in selected} == {"news-publisher", "official-publisher"}
+
+    repaired = selector.select_candidates(results, avoid_publishers=["news-publisher"])
+    assert {c["publisher_id"] for c in repaired} == {"official-publisher"}
+
+    assert selector.select_candidates(results, avoid_publishers=["news-publisher", "official-publisher"]) == []

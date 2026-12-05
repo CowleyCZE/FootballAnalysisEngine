@@ -57,11 +57,14 @@ def test_failed_repair_task_keeps_blocking(db):
     assert not CoverageEngine(db).evaluate_run("R1", 1).ready
 
 
-def test_coverage_repair_tasks_rerun_missing_domains_with_subject_team():
+def test_coverage_repair_tasks_rerun_missing_domains_with_subject_team(tmp_path):
+    path = str(tmp_path / "repair_static.db")
+    initialize_database(path)
+    orchestrator = MasterOrchestrator(db_path=path)
     ident = MatchIdentity(match_id=10, home_team_id=1, away_team_id=2, home_team="SK Artis Brno",
                           away_team="Bohemians 1905", competition="Chance Liga",
                           scheduled_at=datetime(2026, 11, 4, 17, tzinfo=timezone.utc))
-    tasks = MasterOrchestrator._coverage_repair_tasks(
+    tasks = orchestrator._coverage_repair_tasks(
         "RUN", 1, "Chybí TEAM_PROFILE_HOME", ["TEAM_PROFILE_HOME", "TEAM_PROFILE_AWAY", "STATISTICS"], ident)
     by_domain = {t.domain: t for t in tasks}
     assert set(by_domain) == {"TEAM_PROFILE_HOME", "TEAM_PROFILE_AWAY", "GENERAL"}
