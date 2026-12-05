@@ -20,6 +20,7 @@ import itertools
 import json
 import math
 import os
+import random
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence
@@ -116,7 +117,7 @@ def build_inputs(db_path: str, competition: Optional[str] = None, min_history: i
     """Pro každý odehraný zápas načte vstupy predikce platné před jeho výkopem (cutoff = výkop)."""
     repo = StatisticsRepository(db_path)
     sql = (
-        "SELECT m.id AS match_id, m.home_team_id, m.away_team_id, m.scheduled_at, ms.home_goals, ms.away_goals "
+        "SELECT m.id AS match_id, m.home_team_id, m.away_team_id, m.scheduled_at, m.season, ms.home_goals, ms.away_goals "
         "FROM matches m JOIN match_statistics ms ON ms.match_id = m.id "
         "WHERE ms.home_goals IS NOT NULL AND ms.away_goals IS NOT NULL AND m.scheduled_at IS NOT NULL"
     )
@@ -141,6 +142,7 @@ def build_inputs(db_path: str, competition: Optional[str] = None, min_history: i
         ordered = sorted(history.values(), key=lambda r: str(r.get("scheduled_at") or ""), reverse=True)
         inputs.append({
             "match_id": mid, "home_team_id": hid, "away_team_id": aid, "scheduled_at": kickoff,
+            "season": t["season"],
             "home_goals": int(t["home_goals"]), "away_goals": int(t["away_goals"]),
             "rows": ordered,
             "h2h_rows": repo.get_head_to_head(hid, aid, kickoff, limit=H2H_LIMIT, before_kickoff=kickoff),
@@ -179,6 +181,196 @@ def evaluate(inputs: Sequence[Mapping[str, Any]], params: Optional[Mapping[str, 
             if pred:
                 items.append(score_one(pred, int(inp["home_goals"]), int(inp["away_goals"])))
     return summarize(items)
+
+
+# --- Walk-forward report (TODO 14) ---------------------------------------------------------------
+
+def _period(items: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+    if not items:
+        return {"n": 0, "from": None, "to": None}
+    times = sorted(str(i.get("scheduled_at") or "") for i in items)
+    return {"n": len(items), "from": times[0], "to": times[-1]}
+
+
+def time_split(inputs: Sequence[Mapping[str, Any]], dev_fraction: float = 0.56,
+               valid_fraction: float = 0.14) -> tuple:
+    """Chronologicky rozdeli vstupy na vyvoj, validaci a nedotceny zaverecny test (bez prekryvu)."""
+    ordered = sorted(inputs, key=lambda i: (str(i.get("scheduled_at") or ""), int(i["match_id"])))
+    dev_end = int(len(ordered) * dev_fraction)
+    valid_end = int(len(ordered) * (dev_fraction + valid_fraction))
+    return ordered[:dev_end], ordered[dev_end:valid_end], ordered[valid_end:]
+
+
+def _score_inputs(inputs: Sequence[Mapping[str, Any]],
+                  params: Optional[Mapping[str, float]] = None) -> List[Dict[str, Any]]:
+    scored: List[Dict[str, Any]] = []
+    with _model_params(params):
+        for inp in inputs:
+            if "rows" not in inp:
+                continue
+            pred = ExactScorePredictor.predict(
+                list(inp["rows"]), int(inp["home_team_id"]), int(inp["away_team_id"]),
+                h2h_rows=list(inp["h2h_rows"]), league_stats=inp["league_stats"], league_rows=inp["league_rows"],
+            )
+            if not pred:
+                continue
+            item = score_one(pred, int(inp["home_goals"]), int(inp["away_goals"]))
+            item["match_id"] = int(inp["match_id"])
+            item["scheduled_at"] = inp["scheduled_at"]
+            item["season"] = inp.get("season")
+            item["probs"] = [
+                float(pred["home_win_probability"]),
+                float(pred["draw_probability"]),
+                float(pred["away_win_probability"]),
+            ]
+            scored.append(item)
+    return scored
+
+
+def expanding_baseline_scores(items: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """Jednoduchy ligovy baseline: expandujici frekvence 1-X-2 ze vsech drivejsich zapasu (zacatek 1/3, 1/3, 1/3)."""
+    out: List[Dict[str, Any]] = []
+    counts = [0, 0, 0]
+    for it in items:
+        outcome = int(it["outcome"])
+        total = sum(counts)
+        probs = (1.0 / 3.0,) * 3 if total == 0 else tuple(c / total for c in counts)
+        out.append({
+            "outcome": outcome,
+            "probs": list(probs),
+            "brier": sum((p - (1.0 if i == outcome else 0.0)) ** 2 for i, p in enumerate(probs)),
+            "log_loss": -math.log(max(probs[outcome], 1e-12)),
+            "correct": 1.0 if max(range(3), key=lambda i: probs[i]) == outcome else 0.0,
+        })
+        counts[outcome] += 1
+    return out
+
+
+def summarize_baseline(items: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+    n = len(items)
+    if n == 0:
+        return {"n": 0}
+    return {
+        "n": n,
+        "accuracy_1x2": round(sum(it["correct"] for it in items) / n, 4),
+        "brier": round(sum(it["brier"] for it in items) / n, 5),
+        "log_loss": round(sum(it["log_loss"] for it in items) / n, 5),
+    }
+
+
+def calibration_curve(items: Sequence[Mapping[str, Any]], n_bins: int = 10) -> Dict[str, List[Dict[str, Any]]]:
+    """Kalibracni krivka 1-X-2: v kazde slupce predikovane pravdepodobnosti empiricka frekvence vysledku."""
+    labels = ("home", "draw", "away")
+    curves: Dict[str, List[Dict[str, Any]]] = {}
+    for k, label in enumerate(labels):
+        bins: List[Dict[str, Any]] = []
+        for b in range(n_bins):
+            lo, hi = b / n_bins, (b + 1) / n_bins
+            sel = [
+                it for it in items
+                if (lo <= it["probs"][k] < hi) or (b == n_bins - 1 and it["probs"][k] == hi)
+            ]
+            if sel:
+                bins.append({
+                    "bin": b,
+                    "n": len(sel),
+                    "mean_predicted": round(sum(it["probs"][k] for it in sel) / len(sel), 4),
+                    "empirical_rate": round(sum(1 for it in sel if int(it["outcome"]) == k) / len(sel), 4),
+                })
+        curves[label] = bins
+    return curves
+
+
+def bootstrap_ci(items: Sequence[Mapping[str, Any]], n_bootstrap: int = 500,
+                 seed: int = 20260101) -> Dict[str, Any]:
+    """95% bootstrap intervaly pro Brier, log-loss a presnost 1-X-2 (pevny seed = reprodukovatelne)."""
+    rng = random.Random(seed)
+    n = len(items)
+    if n == 0:
+        return {"n": 0, "n_bootstrap": n_bootstrap, "seed": seed}
+    briers: List[float] = []
+    log_losses: List[float] = []
+    accuracies: List[float] = []
+    for _ in range(n_bootstrap):
+        sample = [items[rng.randrange(n)] for _ in range(n)]
+        briers.append(sum(it["brier"] for it in sample) / n)
+        log_losses.append(sum(it["log_loss"] for it in sample) / n)
+        accuracies.append(sum(it["correct"] for it in sample) / n)
+
+    def ci95(values: List[float]) -> List[float]:
+        ordered = sorted(values)
+        return [round(ordered[int(0.025 * n_bootstrap)], 5),
+                round(ordered[min(n_bootstrap - 1, int(0.975 * n_bootstrap))], 5)]
+
+    return {
+        "n": n, "n_bootstrap": n_bootstrap, "seed": seed,
+        "brier_ci95": ci95(briers),
+        "log_loss_ci95": ci95(log_losses),
+        "accuracy_1x2_ci95": ci95(accuracies),
+    }
+
+
+def load_tuned_params(config_path: str) -> Optional[Dict[str, float]]:
+    try:
+        import yaml
+        with open(config_path, "r", encoding="utf-8") as handle:
+            data = yaml.safe_load(handle) or {}
+        params = data.get("params") or {}
+        loaded = {str(k): float(v) for k, v in params.items()}
+        return loaded or None
+    except (OSError, ValueError, TypeError, AttributeError, ImportError):
+        return None
+
+
+def per_season_summary(inputs: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+    seasons: Dict[str, List[Mapping[str, Any]]] = {}
+    for inp in inputs:
+        seasons.setdefault(str(inp.get("season") or "nezn\u00e1m\u00e1"), []).append(inp)
+    return {season: evaluate(group) for season, group in sorted(seasons.items())}
+
+
+def odds_baseline_availability(db_path: str) -> Dict[str, Any]:
+    try:
+        with sqlite3.connect(db_path) as conn:
+            rows = conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'").fetchall()
+    except sqlite3.Error as exc:
+        return {"available": False, "note": f"DB nelze otev\u0159\u00edt ({type(exc).__name__})."}
+    for name, sql in rows:
+        text = f"{name} {sql or ''}".lower()
+        if "odd" in text or "kurz" in text:
+            return {"available": True, "table": name}
+    return {"available": False,
+            "note": "Historick\u00e9 kurzy nejsou v DB \u2013 kurzov\u00fd baseline se ne\u010d\u00edslov\u00e1."}
+
+
+def walk_forward_report(db_path: str, competition: Optional[str] = None, min_history: int = 5,
+                        dev_fraction: float = 0.56, valid_fraction: float = 0.14,
+                        n_bootstrap: int = 500, seed: int = 20260101,
+                        config_path: str = "config/model_params.yaml") -> Dict[str, Any]:
+    """Expanding-origin backtest: \u010dasov\u011b odd\u011blen\u00fd v\u00fdvoj, validace a nedot\u010den\u00fd z\u00e1v\u011bre\u010dn\u00fd test."""
+    inputs = build_inputs(db_path, competition, min_history)
+    dev, valid, test = time_split(inputs, dev_fraction, valid_fraction)
+    test_scores = _score_inputs(test)
+    report: Dict[str, Any] = {
+        "cutoff": "kickoff (predikce jen z dat p\u0159ed v\u00fdkopem)",
+        "split_fractions": {"dev": dev_fraction, "valid": valid_fraction},
+        "n_total": len(inputs), "n_dev": len(dev), "n_valid": len(valid), "n_test": len(test),
+        "periods": {"dev": _period(dev), "valid": _period(valid), "test": _period(test)},
+        "model": {
+            "dev": summarize(_score_inputs(dev)),
+            "valid": summarize(_score_inputs(valid)),
+            "test": summarize(test_scores),
+        },
+        "baseline_expanding_league": summarize_baseline(expanding_baseline_scores(test_scores)),
+        "calibration_test": calibration_curve(test_scores),
+        "uncertainty_test": bootstrap_ci(test_scores, n_bootstrap=n_bootstrap, seed=seed),
+        "per_season": per_season_summary(inputs),
+        "odds_baseline": odds_baseline_availability(db_path),
+    }
+    tuned = load_tuned_params(config_path)
+    if tuned:
+        report["tuned_test"] = summarize(_score_inputs(test, tuned))
+    return report
 
 
 # --- Ladění s holdoutem -----------------------------------------------------------------------
@@ -326,6 +518,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "matches_evaluated": len(inputs),
         "default_params": evaluate(inputs),
     }
+    report["walk_forward"] = walk_forward_report(
+        args.db, args.competition, args.min_history, config_path=args.config_path)
     print(f"Backtest {ExactScorePredictor.MODEL_VERSION}: {len(inputs)} zápasů")
     report["live_feedback"] = live_feedback_summary(args.db)
     report["retune_hint"] = retune_hint(len(inputs), args.config_path)
@@ -339,6 +533,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"  1-X-2: {base['accuracy_1x2']*100:.1f} % (vždy domácí: {base['baseline_accuracy_home_always']*100:.1f} %) | "
               f"Brier {base['brier']} (klimatologie {base['baseline_brier']}, skill {base['brier_skill']}) | "
               f"přesné skóre {base['exact_score_hit']*100:.1f} % | MAE gólů {base['goals_mae']}")
+    wf = report["walk_forward"]
+    if wf.get("n_test"):
+        period = wf["periods"]["test"]
+        print(f"  Walk-forward test: {wf['n_test']} z\u00e1pas\u016f ({period['from']} \u2013 {period['to']}), "
+              f"Brier {wf['model']['test'].get('brier')} vs. roz\u0161i\u0159uj\u00edc\u00ed baseline "
+              f"{wf['baseline_expanding_league'].get('brier')}")
     if args.tune or args.tune_extended:
         tuning = tune(inputs, extended=args.tune_extended)
         report["tuning"] = tuning

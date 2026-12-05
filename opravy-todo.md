@@ -192,7 +192,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 dokončeno. API odpověď (`ContextBuilder.load_prediction_from_db`) nyní vrací `most_likely_score`, `most_likely_score_probability`, `predicted_score_probability`, `tip_outcome`, `tip_is_modal_score` a `tip_note` z `factors_json` (u starých řádků bez faktorů None, nic se nedopočítává). Menu přejmenovalo tip na „Tip skóre (nejpravděpodobnější výsledek 1X2)“ a přidalo řádek „Nejpravděpodobnější přesné skóre“. Ověřeno 46 testy (API predikce, menu, predictor integrace, engine); živý běh ani SearXNG nebyly spuštěny.
 
-14. [ ] Rozšířit časový backtest a report metrik (P2, typ: vylepšení)
+14. [x] Rozšířit časový backtest a report metrik (P2, typ: vylepšení)
 
    Soubor/funkce: `app/statistics/backtest.py`; `docs/backtest_report.json`
 
@@ -204,7 +204,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 9
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: Walk-forward backtest rozšířen (app/statistics/backtest.py: walk_forward_report): časově oddělený vývoj/validace/nedotčený test (56/14/30 %, bez překryvu, cutoff = výkop), expandující ligový baseline 1-X-2, kalibrační křivky, bootstrap intervaly nejistoty (pevný seed), výsledky po sezonách (build_inputs nově čte matches.season) a dostupnost kurzového baseline (číslová se jen při historických kurzech v DB). Tuned parametry se vyhodnotí na nedotčeném testu, pokud existuje config/model_params.yaml. Report zapisuje klíč walk_forward do docs/backtest_report.json. Ověřeno: 9 nových testů (tests/statistics/test_backtest_walk_forward.py), sada tests/ mimo crawler 894 passed; reprodukovatelnost potvrzena (stejný seed → identický walk_forward report). Pre-existing selhání mimo rozsah: test_form_ewma, chybějící tqdm v crawler testech.
 
 15. [ ] Zabránit přeučení při ladění parametrů (P2, typ: chyba logiky)
 
