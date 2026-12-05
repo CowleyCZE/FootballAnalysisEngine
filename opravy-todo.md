@@ -220,7 +220,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Ladění rozděleno do tří časově oddělených částí bez překryvu (56 % vývoj = výběr parametrů, 14 % validace = jediné rozhodnutí o zápisu configu, 30 % nedotčený test = jen informativní srovnání default/tuned, nikdy se nepoužije k výběru). Config zapisuje výhradně zlepšení potvrzené na validační části (valid_brier_gain >= MIN_IMPROVEMENT, min. 30 zápasů). Report i config verzují: hranice období (periods), split frakce, mřížka parametrů (grid), n_train/n_valid/n_holdout/n_total. retune_hint preferuje n_total se zpětnou kompatibilitou starých configů. Testy potvrdily pořadí dat, nepřekryv period (test_backtest_tune_split.py: 5 testů, včetně kontroly, že rozhodnutí o doporučení neovlivní výsledky testovací části) a srovnání default/tuned na nové nepoužené periodě. Sada tests/ mimo crawler: 899 passed (jen pre-existing selhání test_form_ewma).
 
-16. [ ] Vytvořit a ověřit kalibrační artefakt 1X2 (P2, typ: chybějící funkce)
+16. [x] Vytvořit a ověřit kalibrační artefakt 1X2 (P2, typ: chybějící funkce)
 
    Soubor/funkce: `app/statistics/calibration.py`; `app/statistics/engine.py`; `config/calibration_params.json`; `app/statistics/backtest.py`
 
@@ -232,7 +232,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 14, 15
 
-   Poznámka po dokončení: Kód načte kalibrátor, pokud soubor existuje; produkční config zatím chybí.
+   Poznámka po dokončení: Nová pipeline v app/statistics/calibration.py: load_out_of_sample_predictions (živé předzápasové predikce s výsledky, jen created_at <= scheduled_at, poslední predikce na zápas, read-only) a fit_calibration_artifact – fituje Platt parametry výhradně ze starší části out-of-sample predikcí (70 %) a porovná kalibrované vs. nekalibrované Brier i log loss na pozdější, časově oddělené validační části (30 %, bez překryvu). Verzovaný config/calibration_params.json (params + generated_at, model_version, n_fit/n_valid, metriky validace, hranice period) se zapíše jen při potvrzeném přínosu (Brier alespoň MIN_IMPROVEMENT lepší a log loss nehorší); jinak předikce zůstávají explicitně nekalibrované (engine varuje, factors uvádí probability_calibration=none). Kalibrované pravděpodobnosti se renormalizují na součet 1. CLI: app.statistics.backtest --fit-calibration (--calibration-path), výsledek v reportu jako calibration_fit. Ověřeno: 7 nových testů (tests/statistics/test_calibration_artifact.py – načtení artefaktu, součet pravděpodobností 1, časové oddělení, zlepšení na validačním vzorku, nezhoršení log loss, zápis jen při přínosu); sada tests/ mimo crawler 906 passed (jen pre-existing selhání test_form_ewma). Produkční config se vytvoří během prvního běhu s dostatečným počtem živých predikcí.
 
 17. [ ] Vyhodnotit sázení pouze proti ověřeným historickým kurzům [MANUÁLNĚ] (P2, typ: vylepšení)
 

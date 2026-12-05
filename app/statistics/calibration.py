@@ -4,6 +4,9 @@ from __future__ import annotations
 import json
 import math
 import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 EPS = 1e-6
@@ -148,11 +151,14 @@ class PlattCalibrator:
     def to_dict(self) -> Dict[str, List[float]]:
         return {k: [v[0], v[1]] for k, v in self.params.items()}
 
-    def save(self, path: Optional[str] = None) -> str:
+    def save(self, path: Optional[str] = None, metadata: Optional[Mapping[str, Any]] = None) -> str:
         target = path or DEFAULT_CONFIG_PATH
         os.makedirs(os.path.dirname(target), exist_ok=True)
+        payload: Dict[str, Any] = {"method": "platt", "params": self.to_dict()}
+        if metadata:
+            payload.update(metadata)
         with open(target, "w", encoding="utf-8") as handle:
-            json.dump({"method": "platt", "params": self.to_dict()}, handle, indent=2)
+            json.dump(payload, handle, indent=2)
         return target
 
     @classmethod
@@ -169,3 +175,128 @@ class PlattCalibrator:
             return cls({k: (float(v[0]), float(v[1])) for k, v in params.items() if isinstance(v, list) and len(v) == 2})
         except Exception:
             return None
+
+
+def log_loss_1x2(
+    predictions: Sequence[Tuple[float, float, float]],
+    outcomes: Sequence[int],
+) -> Optional[float]:
+    """Mean multiclass log-loss for 1X2 outcomes (0=home, 1=draw, 2=away)."""
+    if not predictions or len(predictions) != len(outcomes):
+        return None
+    total = 0.0
+    for probs, outcome in zip(predictions, outcomes):
+        total += -math.log(_clamp_prob(probs[int(outcome)]))
+    return total / len(predictions)
+
+
+def load_out_of_sample_predictions(db_path: str,
+                                   model_version: Optional[str] = None) -> List[Dict[str, Any]]:
+    """\u017div\u00e9 p\u0159edz\u00e1pasov\u00e9 (out-of-sample) predikce s v\u00fdsledky; posledn\u00ed predikce p\u0159ed v\u00fdkopem na z\u00e1pas, chronologicky."""
+    uri = f"file:{Path(db_path).resolve()}?mode=ro"
+    try:
+        with sqlite3.connect(uri, uri=True) as conn:
+            conn.row_factory = sqlite3.Row
+            sql = """
+                WITH eligible AS (
+                    SELECT p.match_id, p.created_at, p.model_version, m.scheduled_at,
+                           p.home_win_probability, p.draw_probability, p.away_win_probability,
+                           s.home_goals, s.away_goals,
+                           ROW_NUMBER() OVER (PARTITION BY p.match_id ORDER BY p.created_at DESC, p.id DESC) AS rank
+                    FROM match_predictions p
+                    JOIN matches m ON m.id = p.match_id
+                    JOIN match_statistics s ON s.match_id = m.id
+                    WHERE s.home_goals IS NOT NULL AND s.away_goals IS NOT NULL
+                      AND p.created_at <= m.scheduled_at
+                )
+                SELECT * FROM eligible WHERE rank = 1
+            """
+            params: List[Any] = []
+            if model_version:
+                sql += " AND model_version = ?"
+                params.append(model_version)
+            sql += " ORDER BY scheduled_at ASC, match_id ASC"
+            rows = conn.execute(sql, params).fetchall()
+    except sqlite3.Error:
+        return []
+    out: List[Dict[str, Any]] = []
+    for row in rows:
+        home_goals, away_goals = int(row["home_goals"]), int(row["away_goals"])
+        out.append({
+            "match_id": int(row["match_id"]),
+            "scheduled_at": row["scheduled_at"],
+            "model_version": row["model_version"],
+            "home": float(row["home_win_probability"]),
+            "draw": float(row["draw_probability"]),
+            "away": float(row["away_win_probability"]),
+            "outcome": 0 if home_goals > away_goals else (1 if home_goals == away_goals else 2),
+        })
+    return out
+
+
+def fit_calibration_artifact(
+    db_path: str,
+    config_path: Optional[str] = None,
+    valid_fraction: float = 0.3,
+    min_improvement: float = 0.001,
+    min_valid: int = 20,
+    model_version: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Fituje Platt kalibr\u00e1tor jen z d\u0159\u00edv\u011bj\u0161\u00edch out-of-sample predikc\u00ed a zapisuje verzovan\u00fd config jen p\u0159i potvrzen\u00e9m p\u0159\u00ednosu na pozd\u011bj\u0161\u00ed, \u010dasov\u011b odd\u011blen\u00e9 valida\u010dn\u00ed \u010d\u00e1sti; jinak z\u016fst\u00e1vaj\u00ed predikce explicitn\u011b nekalibrovan\u00e9."""
+    rows = load_out_of_sample_predictions(db_path, model_version)
+    preds = [(r["home"], r["draw"], r["away"]) for r in rows]
+    outcomes = [int(r["outcome"]) for r in rows]
+    n = len(rows)
+    split = int(n * (1.0 - valid_fraction))
+    fit_rows, valid_rows = rows[:split], rows[split:]
+
+    def period(items: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+        if not items:
+            return {"n": 0, "from": None, "to": None}
+        times = [str(i["scheduled_at"]) for i in items]
+        return {"n": len(items), "from": min(times), "to": max(times)}
+
+    result: Dict[str, Any] = {
+        "n_total": n, "n_fit": len(fit_rows), "n_valid": len(valid_rows),
+        "periods": {"fit": period(fit_rows), "valid": period(valid_rows)},
+        "confirmed": False, "params": None,
+    }
+    if len(fit_rows) < 10 or len(valid_rows) < min_valid:
+        result["note"] = (f"M\u00e1lo out-of-sample predikc\u00ed (fit {len(fit_rows)}, "
+                          f"validace {len(valid_rows)}) \u2013 kalibr\u00e1tor se nezap\u00ed\u0161e.")
+        return result
+    calibrator = PlattCalibrator.fit(
+        [(r["home"], r["draw"], r["away"]) for r in fit_rows],
+        [int(r["outcome"]) for r in fit_rows],
+    )
+    valid_preds = [(r["home"], r["draw"], r["away"]) for r in valid_rows]
+    valid_outcomes = [int(r["outcome"]) for r in valid_rows]
+    raw_brier = brier_score_1x2(valid_preds, valid_outcomes)
+    raw_log_loss = log_loss_1x2(valid_preds, valid_outcomes)
+    calibrated_preds = [calibrator.calibrate(*p) for p in valid_preds]
+    cal_brier = brier_score_1x2(calibrated_preds, valid_outcomes)
+    cal_log_loss = log_loss_1x2(calibrated_preds, valid_outcomes)
+    result.update({
+        "valid_brier_raw": round(raw_brier, 5),
+        "valid_brier_calibrated": round(cal_brier, 5),
+        "valid_log_loss_raw": round(raw_log_loss, 5),
+        "valid_log_loss_calibrated": round(cal_log_loss, 5),
+    })
+    confirmed = (raw_brier - cal_brier >= min_improvement) and (cal_log_loss <= raw_log_loss)
+    if not confirmed:
+        result["note"] = ("Kalibrace nezlep\u0161ila valida\u010dn\u00ed \u010d\u00e1st \u2013 predikce z\u016fst\u00e1vaj\u00ed "
+                          "explicitn\u011b nekalibrovan\u00e9.")
+        return result
+    result["confirmed"] = True
+    result["params"] = calibrator.to_dict()
+    calibrator.save(config_path, metadata={
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "model_version": model_version,
+        "n_fit": len(fit_rows), "n_valid": len(valid_rows),
+        "valid_brier_raw": round(raw_brier, 5),
+        "valid_brier_calibrated": round(cal_brier, 5),
+        "valid_log_loss_raw": round(raw_log_loss, 5),
+        "valid_log_loss_calibrated": round(cal_log_loss, 5),
+        "periods": result["periods"],
+    })
+    return result

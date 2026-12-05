@@ -525,6 +525,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--write-config", action="store_true", help="Zapsat config/model_params.yaml (jen při zlepšení)")
     parser.add_argument("--report", default="docs/backtest_report.json")
     parser.add_argument("--config-path", default="config/model_params.yaml")
+    parser.add_argument("--fit-calibration", action="store_true",
+                        help="Fitovat Platt kalibr\u00e1tor z \u017eiv\u00fdch out-of-sample predikc\u00ed (config jen p\u0159i potvrzen\u00e9m p\u0159\u00ednosu)")
+    parser.add_argument("--calibration-path", default="config/calibration_params.json")
     args = parser.parse_args(argv)
 
     inputs = build_inputs(args.db, args.competition, args.min_history)
@@ -550,6 +553,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"  1-X-2: {base['accuracy_1x2']*100:.1f} % (vždy domácí: {base['baseline_accuracy_home_always']*100:.1f} %) | "
               f"Brier {base['brier']} (klimatologie {base['baseline_brier']}, skill {base['brier_skill']}) | "
               f"přesné skóre {base['exact_score_hit']*100:.1f} % | MAE gólů {base['goals_mae']}")
+    if args.fit_calibration:
+        from app.statistics.calibration import fit_calibration_artifact
+        fit = fit_calibration_artifact(args.db, config_path=args.calibration_path,
+                                       model_version=ExactScorePredictor.MODEL_VERSION)
+        report["calibration_fit"] = fit
+        state = "zaps\u00e1n" if fit.get("confirmed") else "nezaps\u00e1n"
+        print(f"  Kalibrace: fit {fit.get('n_fit', 0)} / validace {fit.get('n_valid', 0)}, "
+              f"config {state} {fit.get('note', '')}")
     wf = report["walk_forward"]
     if wf.get("n_test"):
         period = wf["periods"]["test"]
