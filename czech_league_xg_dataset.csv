@@ -1,0 +1,31 @@
+﻿date,kickoff_time,competition,home_team,away_team,home_goals,away_goals,ht_home_goals,ht_away_goals,home_xg,away_xg,home_shots_on_target,away_shots_on_target,home_possession_pct,away_possession_pct,home_red_cards,away_red_cards,status
+2026-07-25,15:00,Chance Liga,FC Zlin,Banik Ostrava,0,1,,,0.81,1.01,1,3,46,54,0,0,Finished
+2026-07-25,15:00,Chance Liga,Teplice,Bohemians 1905,3,1,,,2.43,0.73,5,3,52,48,0,0,Finished
+2026-07-25,15:00,Chance Liga,Viktoria Plzen,Slovan Liberec,1,3,,,1.43,2.36,1,10,59,41,0,0,Finished
+2026-07-25,18:00,Chance Liga,FC Zbrojovka Brno,Sparta Prague,3,1,,,2.03,1.69,6,6,35,65,0,0,Finished
+2026-07-26,13:00,Chance Liga,Slavia Prague,Slovacko,5,1,,,3.99,0.58,10,1,60,40,1,1,Finished
+2026-07-26,15:30,Chance Liga,Jablonec,Sigma Olomouc,2,1,,,1.54,0.4,7,2,53,47,0,0,Finished
+2026-07-26,18:00,Chance Liga,Hradec Kralove,Pardubice,2,1,,,1.11,0.42,4,7,55,45,0,0,Finished
+2026-07-27,16:00,Chance Liga,Artis Brno,Mlada Boleslav,2,4,,,,,4,9,44,56,1,0,Finished
+2026-07-31,17:00,Chance Liga,Sparta Prague,FC Zlin,3,1,,,2.41,1.01,4,2,66,34,0,0,Finished
+2026-08-01,15:00,Chance Liga,Banik Ostrava,Slavia Prague,0,4,,,0.76,2.7,1,5,51,49,0,0,Finished
+2026-08-01,15:00,Chance Liga,Slovacko,Artis Brno,1,1,,,,,6,2,66,34,0,0,Finished
+2026-08-01,15:00,Chance Liga,Slovan Liberec,Teplice,0,1,,,0.92,1.1,3,3,22,78,2,0,Finished
+2026-08-01,18:00,Chance Liga,Viktoria Plzen,FC Zbrojovka Brno,1,1,,,0.79,0.4,2,2,57,43,0,0,Finished
+2026-08-02,13:00,Chance Liga,Sigma Olomouc,Mlada Boleslav,2,2,,,2.48,1.17,8,5,52,48,0,0,Finished
+2026-08-02,15:30,Chance Liga,Bohemians 1905,Hradec Kralove,0,0,,,0.75,0.93,4,3,48,52,0,0,Finished
+2026-08-02,18:00,Chance Liga,Pardubice,Jablonec,0,2,,,2.75,0.61,2,2,58,42,0,0,Finished
+2026-08-07,17:00,Chance Liga,FC Zbrojovka Brno,Slovan Liberec,0,1,,,0.52,2.75,4,6,47,53,0,0,Finished
+2026-08-08,15:00,Chance Liga,FC Zlin,Bohemians 1905,0,2,,,0.84,1.94,0,4,59,41,0,0,Finished
+2026-08-08,15:00,Chance Liga,Teplice,Viktoria Plzen,5,5,,,1.46,2.32,6,8,40,60,0,1,Finished
+2026-08-08,18:00,Chance Liga,Mlada Boleslav,Sparta Prague,2,0,,,1.49,0.77,4,0,33,67,0,0,Finished
+2026-08-09,13:00,Chance Liga,Slavia Prague,Pardubice,2,1,,,2.86,0.66,5,3,74,26,0,0,Finished
+2026-08-09,15:00,Chance Liga,Hradec Kralove,Banik Ostrava,2,1,,,2.75,0.81,4,4,58,42,0,1,Finished
+2026-08-09,15:00,Chance Liga,Jablonec,Slovacko,1,0,,,0.36,0.58,2,2,60,40,1,2,Finished
+2026-08-09,18:00,Chance Liga,Artis Brno,Sigma Olomouc,1,2,,,,,1,7,27,73,0,0,Finished
+2026-08-15,15:00,Chance Liga,Pardubice,Mladá Boleslav,1,1,,,2.27,0.84,3,3,30,70,0,0,Finished
+2026-08-15,15:00,Chance Liga,Slovacko,Sigma Olomouc,1,2,,,1.14,2.22,6,4,45,55,0,0,Finished
+2026-08-15,15:00,Chance Liga,Sparta Prague,Teplice,4,1,,,2.18,1.14,13,5,64,36,0,1,Finished
+2026-08-15,18:00,Chance Liga,Viktoria Plzen,FC Zlin,3,2,,,2.32,1.01,6,5,61,39,0,0,Finished
+2026-08-16,13:00,Chance Liga,Baník Ostrava,Artis Brno,1,0,,,,,4,3,48,52,1,0,Finished
+2026-08-16,18:00,Chance Liga,Slovan Liberec,Slavia Prague,1,1,,,1.43,0.92,5,3,49,51,0,0,Finished

@@ -40,3 +40,11 @@ def test_predict_applies_platt_calibrator():
     assert "raw_1x2_probabilities" in result["factors"]
     total = result["home_win_probability"] + result["draw_probability"] + result["away_win_probability"]
     assert abs(total - 1.0) < 1e-4
+
+
+def test_predict_reports_tip_and_modal_score_probabilities_separately():
+    result = ExactScorePredictor.predict(_sample_rows(), 1, 2, league_rows=_sample_rows())
+    assert result is not None
+    assert result["most_likely_score"] == result["factors"]["modal_score"]
+    assert result["most_likely_score_probability"] == result["factors"]["modal_score_probability"]
+    assert result["predicted_score_probability"] == result["factors"]["predicted_score_probability"]

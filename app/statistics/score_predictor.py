@@ -482,10 +482,16 @@ class ExactScorePredictor:
         factors["tip_outcome"] = favoured
         factors["modal_score"] = f"{modal[0]}-{modal[1]}"
         factors["tip_is_modal_score"] = best == modal
+        factors["predicted_score_probability"] = round(grid[best], 8)
+        factors["modal_score_probability"] = round(grid[modal], 8)
+        factors["probability_calibration"] = "platt" if calibrator is not None else "none"
         return {
             "model_version": cls.MODEL_VERSION + ("+tuned" if tuned else ""),
             "expected_home_goals": round(lam_home, 3), "expected_away_goals": round(lam_away, 3),
             "predicted_home_goals": best[0], "predicted_away_goals": best[1],
+            "predicted_score_probability": round(grid[best], 8),
+            "most_likely_score": f"{modal[0]}-{modal[1]}",
+            "most_likely_score_probability": round(grid[modal], 8),
             "home_win_probability": round(p_home, 6),
             "draw_probability": round(p_draw, 6),
             "away_win_probability": round(p_away, 6),

@@ -9,6 +9,7 @@ from app.statistics.score_predictor import ExactScorePredictor
 from app.statistics.research_context import ResearchContextMapper
 from app.statistics.history_autofill import HistoryAutoFiller
 from app.statistics.team_features import calculate_team_features
+from app.statistics.calibration import PlattCalibrator
 import json
 
 class StatisticalEngine:
@@ -139,7 +140,10 @@ class StatisticalEngine:
             home_xg_rates=home_imported_xg,
             away_xg_rates=away_imported_xg,
             team_features={"home": home_features, "away": away_features},
+            calibrator=PlattCalibrator.load(),
         )
+        if prediction and not prediction.get("factors", {}).get("calibrated"):
+            warnings.append("Pravděpodobnosti 1X2 nejsou kalibrovány; pro kalibraci chybí ověřený config/calibration_params.json.")
         if prediction and prediction.get("factors", {}).get("prior_only") and total_sample > 0:
             status = "INSUFFICIENT_DATA"
             warnings.append(

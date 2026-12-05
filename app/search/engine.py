@@ -7,7 +7,7 @@ from typing import Iterable, Optional
 from app.search.deduplicator import deduplicate
 from app.search.models import QuerySpec, SearchResult, SearchDiagnostics
 from app.search.normalizer import normalize_searx_result
-from app.search.relevance import calculate_relevance, calculate_identity_confidence
+from app.search.relevance import calculate_relevance, calculate_identity_confidence, _fold, _team_match
 from app.search.searxng_client import SearXNGClient
 from app.search.source_registry import SearchSourceRegistry
 from app.search.sport_filter import filter_sports_results
@@ -122,7 +122,13 @@ class SearchEngine:
             effective_identity_threshold = min_identity_confidence
             if (home_team or away_team) and not (home_team and away_team):
                 effective_identity_threshold = min(0.30, min_identity_confidence)
-            if (home_team or away_team) and effective_identity_threshold > 0 and confidence < effective_identity_threshold:
+            # Research planner profile tasks pass the subject as `team`, not
+            # `home_team`/`away_team`. Apply the single-entity threshold to
+            # those calls too; previously the confidence threshold was skipped
+            # and a separate literal mention check mishandled aliases/diacritics.
+            if team and not (home_team or away_team):
+                effective_identity_threshold = min(0.30, min_identity_confidence)
+            if (home_team or away_team or team) and effective_identity_threshold > 0 and confidence < effective_identity_threshold:
                 dropped_samples.append(f"{(result.title or '')[:60]} <{result.url[:80]}>")
                 continue
             # Dotaz na profil jednoho týmu (`team` bez home/away): dříve se identita neoveróvala
@@ -173,17 +179,12 @@ class SearchEngine:
 
     @staticmethod
     def _mentions_team(result: SearchResult, team: str) -> bool:
-        text = " ".join(
+        text = _fold(" ".join(
             str(getattr(result, attr, "") or "") for attr in ("title", "content", "url")
-        ).lower()
-        name = team.lower().strip()
-        if not name:
+        ))
+        if not str(team or "").strip():
             return True
-        if name in text:
-            return True
-        ignored = {"club", "real", "fc", "fk", "sc", "city", "town", "praha", "prague"}
-        parts = [p for p in name.replace("-", " ").split() if len(p) > 3 and p not in ignored]
-        return bool(parts) and any(p in text for p in parts)
+        return _team_match(text, team)[0]
 
     @staticmethod
     def _engine_names(items) -> list[str]:

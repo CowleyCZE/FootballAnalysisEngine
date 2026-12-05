@@ -1,16 +1,52 @@
 import re
+import unicodedata
 from datetime import datetime
 from typing import Optional, List
 from urllib.parse import urlparse
 
+from app.statistics.history_autofill import (
+    _load_alias_groups,
+    resolve_team_key,
+    ALIASES_FILE,
+)
+
+
+def _fold(value: str) -> str:
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def _team_forms(name: str) -> list[str]:
+    """Canonical and configured aliases, folded for accent-insensitive matching."""
+    key = resolve_team_key(name)
+    forms = {str(name or "")}
+    for group in _load_alias_groups(str(ALIASES_FILE)):
+        if any(resolve_team_key(item) == key for item in group):
+            forms.update(group)
+    return [form for form in (_fold(item) for item in forms) if form]
+
+
+def _team_match(text: str, name: str) -> tuple[bool, bool]:
+    """Return (matched, exact alias phrase matched), without short token matches."""
+    forms = _team_forms(name)
+    if any(re.search(rf"(?<![a-z0-9]){re.escape(form)}(?![a-z0-9])", text) for form in forms):
+        return True, True
+    # Fallback for publisher titles that abbreviate a multiword official name;
+    # require a distinctive token, never only a city/prefix such as "Praha".
+    ignored = {"club", "real", "city", "town", "praha", "prague", "united", "sport", "sporting"}
+    tokens = {token for form in forms for token in form.split()
+              if len(token) >= 5 and token not in ignored and token not in {"football"}}
+    return any(re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", text) for token in tokens), False
+
 
 def mentions_reserve_team(text: str, *teams: Optional[str]) -> bool:
     """Bý tým po jménu klubu: „1. FC Slovácko B vs FC Zlín B“ (běžná forma na Sofascore/Flashscore)."""
-    low = str(text or "").lower()
+    low = _fold(text)
     for team in teams:
-        name = str(team or "").lower().strip()
-        if name and re.search(rf"{re.escape(name)}\s+b(?![\w.])", low):
-            return True
+        for name in _team_forms(str(team or "")):
+            if name and re.search(rf"(?<![a-z0-9]){re.escape(name)}\s+b(?![a-z0-9])", low):
+                return True
     return False
 
 YOUTH_RESERVE_KEYWORDS = {
@@ -34,7 +70,8 @@ def calculate_identity_confidence(
 ) -> float:
     title = getattr(result, 'title', '') or ''
     content = getattr(result, 'content', '') or ''
-    text = f"{title} {content}".lower()
+    url = getattr(result, 'url', '') or ''
+    text = _fold(f"{title} {content} {url}")
 
     # If result is explicitly youth/reserve, severely penalize identity confidence unless requested team is youth/reserve
     if any(kw in text for kw in YOUTH_RESERVE_KEYWORDS) or mentions_reserve_team(text, home_team, away_team):
@@ -48,27 +85,21 @@ def calculate_identity_confidence(
     # Team presence checks
     ht_matched = False
     if home_team and home_team.strip():
-        ht_lower = home_team.lower().strip()
-        if ht_lower in text:
+        ht_matched, ht_exact = _team_match(text, home_team)
+        if ht_exact:
             confidence += 0.35
             ht_matched = True
-        else:
-            ht_parts = [p for p in ht_lower.split() if len(p) > 3 and p not in {"club", "real", "fc", "fk", "sc", "city", "town"}]
-            if ht_parts and any(p in text for p in ht_parts):
-                confidence += 0.25
-                ht_matched = True
+        elif ht_matched:
+            confidence += 0.25
 
     at_matched = False
     if away_team and away_team.strip():
-        at_lower = away_team.lower().strip()
-        if at_lower in text:
+        at_matched, at_exact = _team_match(text, away_team)
+        if at_exact:
             confidence += 0.35
             at_matched = True
-        else:
-            at_parts = [p for p in at_lower.split() if len(p) > 3 and p not in {"club", "real", "fc", "fk", "sc", "city", "town"}]
-            if at_parts and any(p in text for p in at_parts):
-                confidence += 0.25
-                at_matched = True
+        elif at_matched:
+            confidence += 0.25
 
     # When both teams are requested:
     if home_team and away_team:
@@ -78,8 +109,8 @@ def calculate_identity_confidence(
 
         # Check for venue / hosting indication or swapped teams
         # E.g. "away_team vs home_team" or "away_team at home_team" vs "home_team vs away_team"
-        ht_pos = text.find(home_team.lower().strip()) if ht_matched else -1
-        at_pos = text.find(away_team.lower().strip()) if at_matched else -1
+        ht_pos = next((text.find(form) for form in _team_forms(home_team) if form in text), -1) if ht_matched else -1
+        at_pos = next((text.find(form) for form in _team_forms(away_team) if form in text), -1) if at_matched else -1
 
         # If both exact names appear and away team appears before home team with vs/v, check if swapped
         if ht_pos != -1 and at_pos != -1:
@@ -93,7 +124,7 @@ def calculate_identity_confidence(
 
     # Competition check
     if competition and competition.strip():
-        comp_lower = competition.lower().strip()
+        comp_lower = _fold(competition)
         if comp_lower in text:
             confidence += 0.2
         else:
@@ -124,9 +155,9 @@ def calculate_relevance(
     competition: Optional[str] = None
 ) -> float:
     score = 0.0
-    title = getattr(result, "title", "").lower()
-    url = getattr(result, "url", "").lower()
-    content = getattr(result, "content", "").lower()
+    title = _fold(getattr(result, "title", ""))
+    url = _fold(getattr(result, "url", ""))
+    content = _fold(getattr(result, "content", ""))
     text = f"{title} {content}"
 
     # Authority bonus
@@ -134,12 +165,14 @@ def calculate_relevance(
 
     # Main team / query team match
     target_team = team or home_team or ""
-    if target_team and target_team.lower() in title:
+    target_forms = _team_forms(target_team) if target_team else []
+    if target_forms and any(form in title for form in target_forms):
         score += 30.0
-    elif target_team and target_team.lower() in url:
+    elif target_forms and any(form in url for form in target_forms):
         score += 20.0
 
-    if away_team and away_team.lower() in title:
+    away_forms = _team_forms(away_team) if away_team else []
+    if away_forms and any(form in title for form in away_forms):
         score += 25.0
 
     # Youth / reserve penalty
