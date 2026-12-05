@@ -304,7 +304,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Zatím nevyplněna; vyžaduje rozhodnutí vlastníka produktu.
 
-22. [ ] Sjednotit zastaralé informace v README (P3, typ: vylepšení)
+22. [x] Sjednotit zastaralé informace v README (P3, typ: vylepšení)
 
    Soubor/funkce: `README.md`; `app/statistics/score_predictor.py:ExactScorePredictor.MODEL_VERSION`
 
@@ -316,4 +316,4 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 14, 15
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: README.md aktualizováno podle aktuálního kódu: model version `poisson-dc-context-v5` → `poisson-dc-context-v7` (+ přípona `+tuned` při aplikovaných parametrech z config/model_params.yaml, nově uvedena normalizace síly soupeřů), test status s datem (5. 12. 2026: 906 passed, 1 failed – známé selhání test_ewma_weights_recent_matches_higher, crawler testy vyžadují tqdm), sekce backtestu přepsána na trojdílný časový split (vývoj/validace/nedotčený test), walk-forward report (hranice period, baseline, kalibrační křivky, bootstrap intervaly, výsledky po sezonách), nový příkaz --fit-calibration a chování kalibračního artefaktu (probability_calibration: platt). Historická čísla jsou označena datem. Ověřeno: grep potvrdil, že v dokumentaci nezůstala stará verze modelu ani staré datum; příkazy odpovídají app/statistics/backtest.py.

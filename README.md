@@ -64,15 +64,17 @@ Execute unit, integration, recovery, and E2E tests:
 python -m pytest
 ```
 
-Aktuální stav (21. 10. 2026): **315 passed** (~10–25 s).
+Aktuální stav (5. 12. 2026): **906 passed, 1 failed** – známé selhání `test_ewma_weights_recent_matches_higher`; crawler testy navíc vyžadují balíček `tqdm` (~40 s).
 
 ## Exact-score prediction
 
 The statistical phase now produces an explainable exact-score distribution with
-model version `poisson-dc-context-v5`. It combines:
+model version `poisson-dc-context-v7` (suffixed `+tuned` when parameters from
+`config/model_params.yaml` are applied). It combines:
 
 - recent form and goals/xG with exponential recency weighting,
 - a venue split that shrinks toward all matches when the split sample is small,
+- opponent-strength normalization with bounded, sample-shrunk team ratings,
 - low-weight, recency-aware head-to-head history,
 - bounded context adjustments for fatigue, absences/multipliers, rivalry,
   and style matchup,
@@ -150,17 +152,24 @@ sources through `FAE_HISTORY_SOURCE_URLS` or use the CSV importer.
 
 ### Score model accuracy: backtest and tuned parameters
 
-The exact-score model is deterministic. Its parameters can be tuned on real
-history (train/holdout split) and are written to `config/model_params.yaml`
-only when the holdout Brier score improves:
+The exact-score model is deterministic. Its parameters are tuned on real history
+with a time-separated three-way split (56% development for parameter selection,
+14% validation that decides the write, 30% untouched test never used for
+selection). `config/model_params.yaml` is written only when the validation part
+confirms a Brier improvement:
 
 ```
-python -m app.statistics.backtest --write-config   # backtest + tuning, report in docs/backtest_report.json
+python -m app.statistics.backtest --write-config      # backtest + tuning, report in docs/backtest_report.json
+python -m app.statistics.backtest --fit-calibration   # fit the 1X2 Platt calibrator from live out-of-sample predictions
 python -m app.statistics.xg_import soubor.csv --source NAZEV --dry-run   # xG import
 ```
 
 `config/model_params.yaml` is versioned in git (reproducibility): commit it
-together with `docs/backtest_report.json`. Predictions made with tuned
-parameters carry `model_version` suffixed with `+tuned`. Set
+together with `docs/backtest_report.json`. The report contains a walk-forward
+evaluation with period boundaries, an expanding league baseline, calibration
+curves, bootstrap uncertainty intervals and per-season results. Predictions
+made with tuned parameters carry `model_version` suffixed with `+tuned`; when
+`config/calibration_params.json` exists, 1X2 probabilities are Platt-calibrated
+and the prediction factors state `probability_calibration: platt`. Set
 `FAE_TUNED_PARAMS=0` to use the built-in defaults. Re-run the backtest after
 every ~50 new finished matches.
