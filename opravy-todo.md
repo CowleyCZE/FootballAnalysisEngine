@@ -1,0 +1,319 @@
+# Opravy a vylepšení – Football Analysis Engine
+
+Poslední aktualizace: 5. 12. 2026  
+Legenda: [ ] nehotovo | [~] rozpracováno | [x] hotovo  
+Priority: P1 kritické | P2 důležité | P3 vylepšení
+
+## Souhrn
+
+Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, výpočet statistik a predikcí a následný audit důkazů. Běhy 17. a 18. kola uložené v lokální DB skončily `UNRESOLVED` zejména kvůli nulovým profilům týmů; oprava identitního filtru už prošla cílenými testy, ale živý běh zatím ověřen nebyl. Predikční backtest výchozího modelu na 647 zápasech ukázal Brier 0,60073 proti klimatologickému baseline 0,64136; dlouhodobá kalibrace a kvalita vstupních dat zůstávají otevřenými riziky.
+
+## Body
+
+1. [ ] Přidat chybějící závislost Uvicorn (P1, typ: chyba kódu)
+
+   Soubor/funkce: `requirements.txt`; spuštění v `scripts/run_local.sh`
+
+   Popis problému: Projekt spouští API příkazem `python -m uvicorn app.main:app`, ale `uvicorn` není uvedený v manifestu závislostí. Čistá instalace podle README proto nemusí umět API spustit. V aktuálním `.venv` je Uvicorn 0.54.0, takže to nezaručuje funkčnost nové instalace.
+
+   Navržené řešení: Přidat podporovanou závislost Uvicorn do `requirements.txt` (verzi sladit s podporovaným FastAPI/Python rozsahem) a aktualizovat instalační pokyny pouze pokud se změní příkaz.
+
+   Ověření: V čistém virtuálním prostředí nainstalovat `requirements.txt`, ověřit `python -m uvicorn --version` a spustit API podle příkazu v README; ověřit odpověď `/health`.
+
+   Závislosti: žádné
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+2. [ ] Přidat diagnostiku průchodu výsledků research (P1, typ: chybějící funkce)
+
+   Soubor/funkce: `app/search/models.py:SearchDiagnostics`; `app/search/engine.py:SearchEngine.search`; `app/research/engine.py:ResearchEngine.execute`
+
+   Popis problému: Souhrn úlohy nerozlišuje dostatečně počet výsledků po jednotlivých krocích, například po filtrování, výběru zdrojů, stažení a extrakci claimů. `NO_RESULT` tak sám neukáže, zda chybí výsledky vyhledávání, filtr je zamítl, crawler selhal nebo dokument neobsahoval ověřitelné důkazy.
+
+   Navržené řešení: Uložit pro každou úlohu strukturované počty surových výsledků, unikátních URL, výstupu sportovního/cutoff/identity filtru, vybraných zdrojů, úspěšných stažení, parsovaných dokumentů a ověřených claimů. U vyřazení zachovat konkrétní důvod a omezený vzorek položek.
+
+   Ověření: Jednotkové testy pro jednotlivé počty a důvody; integrační test, který projde úspěšný výsledek i scénáře prázdného vyhledávání, falešně odmítnuté identity, 403/timeoutu a prázdné extrakce.
+
+   Závislosti: žádné
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+3. [ ] Zjistit příčinu `NO_RESULT` u běhů 17. a 18. kola (P1, typ: chyba funkce)
+
+   Soubor/funkce: `database/football.db` tabulky `research_tasks` a `jobs`; `logs/worker_kolo17.log`; `logs/worker_kolo18.log`
+
+   Popis problému: U 15 běhů je potvrzeno `UNRESOLVED` a opakované `NO_RESULT` profilů. Přesná příčina každé úlohy 17. kola není z logu jasná; u 18. kola jsou doloženy nerelevantní výsledky i dílčí chyby enginů. V databázi je 7 běhů 17. kola, přestože vstupní souhrn tvrdil 8.
+
+   Navržené řešení: Read-only dotazem porovnat `result_json`, `error_text`, task status a log pro původní úlohy i oba opravné cykly všech 15 běhů. Dohledat, zda osmý běh chybí, byl odložen nebo má jiné ID. Výsledek rozdělit podle chyby dotazu/enginu, identity, cutoffu, selectoru, crawleru a extrakce.
+
+   Ověření: Přiložit souhrnnou tabulku všech očekávaných zápasů, DB běhů, stavů tasků a doložených důvodů; žádný důvod neodvozovat jen z HTTP 200.
+
+   Závislosti: 2
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+4. [x] Opravit identitu týmů v jednoteamovém vyhledávání (P1, typ: chyba logiky)
+
+   Soubor/funkce: `app/search/engine.py:SearchEngine.search`; `app/search/engine.py:SearchEngine._mentions_team`; `app/search/relevance.py`; `config/team_aliases.yaml`
+
+   Popis problému: Úlohy profilů posílají `team=...`; původní confidence práh se pro tento tvar volání neuplatňoval a následná doslovná kontrola neuměla spolehlivě aliasy a diakritiku.
+
+   Navržené řešení: Použít jednoteamový práh identity 0,30 a stejné normalizované aliasy pro confidence, relevanci a finální kontrolu zmínky; zachovat odmítnutí rezervních týmů.
+
+   Ověření: Cílená sada search identity/relevance/rezervních týmů prošla 24/24 a navazující sada search/statistics prošla 44/44 dne 5. 12. 2026. Živý běh SearXNG je stále samostatné otevřené ověření.
+
+   Závislosti: žádné
+
+   Poznámka po dokončení: Implementováno a ověřeno 44 cílenými testy. Jeden zkušební dotaz přes lokální SearXNG vrátil 0 výsledků; celý worker ani zápasový běh znovu spuštěn nebyl.
+
+5. [ ] Zacílit dotazy profilů a pořadí vyhledávání (P1, typ: vylepšení)
+
+   Soubor/funkce: `config/research_queries.yaml`; `config/research_strategy.yaml`; `app/research/query_builder.py:QueryBuilder.build_queries`
+
+   Popis problému: Profilové šablony obsahují mnoho obecných anglických dotazů; limit `max_queries` může vynechat české ověřovací dotazy. Lokální zkušební dotaz 5. 12. 2026 měl 0 výsledků a druhý ohlásil chyby enginů.
+
+   Navržené řešení: Podle diagnostiky bodu 3 upravit pořadí i obsah dotazů pro české názvy a témata Chance Ligy. Vyhradit dotazy na klubové zdroje, tabulku/formu a aktuální zprávy; každý dotaz držet v rámci cutoffu a limitu dotazů.
+
+   Ověření: Zmrazené sady výsledků pokryjí všechna aktuální mužstva a šum; integrační běh doloží, které šablony skutečně vracejí ověřitelné zdroje.
+
+   Závislosti: 2, 3
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+6. [ ] Prověřit autoritu a nezávislost zdrojů (P1, typ: vylepšení)
+
+   Soubor/funkce: `config/source_registry.yaml`; `app/search/source_registry.py`; `app/research/source_selector.py:SourceSelector.select_candidates`
+
+   Popis problému: Autorita zdroje a relevance výsledku ovlivňují výběr, ale doménový registr sám nezaručuje, že dokument pojednává o správném týmu, a aliasy subdomén mohou ovlivnit počítání nezávislých vydavatelů.
+
+   Navržené řešení: Ověřit oficiální klubové, ligové a svazové domény i česká média; normalizovat publisher ID na vydavatele a zachovat obsahovou kontrolu týmu. Neznámé zdroje nesmějí být automaticky považovány za nezávislé důkazy jen kvůli jiné subdoméně.
+
+   Ověření: Testy registrovaných domén, subdomén, aliasů vydavatelů a vzorku relevantních i nesouvisejících článků.
+
+   Závislosti: 2, 3
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+7. [ ] Změnit opravnou strategii po nulovém profilu (P1, typ: chyba logiky)
+
+   Soubor/funkce: `app/orchestrator/orchestrator.py:_coverage_repair_tasks`; `app/orchestrator/research_planner.py:ResearchPlanner.create_plan`
+
+   Popis problému: Opravné cykly 1 a 2 opakovaly profily týmů bez doložené změny strategie a vrátily stejné `NO_RESULT`.
+
+   Navržené řešení: Před retry klasifikovat důvod z diagnostiky. Pro dočasnou chybu enginu použít omezený backoff; pro nerelevantní výsledky změnit query variantu; pro nedostupný zdroj vybrat jiný povolený zdroj. Po vyčerpání variant skončit s konkrétním důvodem. Profil bez důkazů nikdy neoznačit za úspěšný.
+
+   Ověření: Test každého důvodu prokáže odlišnou strategii; po limitu retry zůstane běh poctivě `UNRESOLVED`.
+
+   Závislosti: 2, 5, 6
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+8. [ ] Oddělit technickou chybu vyhledávání od obsahového `NO_RESULT` (P1, typ: chyba funkce)
+
+   Soubor/funkce: `app/research/engine.py:ResearchEngine.execute`; `app/research/research_result.py`; `app/workers/daemon.py`; API/report běhu
+
+   Popis problému: Nulové výsledky, nedostupné enginy a nedostatek ověřitelných claimů se mohou projevit jako podobný výsledek, přestože vyžadují jinou reakci a retry.
+
+   Navržené řešení: Zavést strojově čitelnou kategorii důvodu a retryability; rozlišit prázdné výsledky, úplný výpadek enginů, filtrování, 403/timeout, chybu parsování, nedostatek důkazů a legitimní nenalezení informace. Udržet kompatibilitu současných task statusů.
+
+   Ověření: Testy ověří mapování každé kategorie do `research_tasks`, job statusu, retry a API souhrnu.
+
+   Závislosti: 2, 3
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+9. [ ] Auditovat historii a identitu zápasových dat (P2, typ: chyba logiky)
+
+   Soubor/funkce: `app/statistics/repository.py`; `app/statistics/history_autofill.py`; `app/statistics/football_csv_import.py`; `database/football.db`
+
+   Popis problému: Počet historických řádků sám nezaručuje správné týmové ID, soutěž, skóre, datum, domácí/venkovní stranu ani absenci duplicit.
+
+   Navržené řešení: Vytvořit read-only audit výsledků použitých pro predikci; zkontrolovat aliasy, soutěže, sezony, duplicity, odložené zápasy, časová pásma a hranici `data_cutoff_at`/výkopu. Opravy importu provádět jen přes ověřené zdroje a s bezpečnou zálohou DB.
+
+   Ověření: Reprodukovatelný report uvádí chybné/duplicitní položky a pro jednotlivou predikci dokládá, že žádný zdrojový zápas není po cutoffu.
+
+   Závislosti: žádné
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+10. [ ] Změřit původ a pokrytí xG (P2, typ: chyba logiky)
+
+   Soubor/funkce: `app/statistics/xg_import.py`; `app/statistics/football_csv_import.py`; `app/statistics/team_features.py`; xG tabulky v DB
+
+   Popis problému: Predikce #745 měla 17 historických xG zápasů na tým, ale některé pokročilé metriky měly vzorek 0. Počet xG řádků neprokazuje jednotnou definici ani kvalitu zdroje.
+
+   Navržené řešení: Vypočítat pokrytí podle týmu, sezony a domácí/venkovní strany; ověřit poskytovatele, definici xG, chybějící hodnoty a duplicity. Chybějící xG ponechat jako chybějící, ne jako nulu; neporovnávat různé definice bez normalizace.
+
+   Ověření: Audit report a testy pro chybějící hodnoty, rozdílné definice, duplicity a cutoff.
+
+   Závislosti: 9
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+11. [ ] Validovat váhu míchání gólů a xG (P2, typ: chyba logiky)
+
+   Soubor/funkce: `app/statistics/score_predictor.py:ExactScorePredictor._team_value`; `app/statistics/backtest.py`
+
+   Popis problému: Model kombinuje góly a xG, pokud jsou obě řady dostupné. Současná váha 0,35 musí být vyhodnocena proti alternativám na totožných datech, jinak není známo, zda pomáhá.
+
+   Navržené řešení: Porovnat variantu pouze góly, pouze xG a jejich kombinaci na stejných časově oddělených validačních zápasech. Váhu zvolit jen podle validačních dat a zachovat nedotčenou závěrečnou testovací periodu.
+
+   Ověření: Backtest vypíše Brier, log loss, kalibraci a velikost vzorku pro každou variantu; závěrečný test se nepoužije k volbě váhy.
+
+   Závislosti: 9, 10, 14
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+12. [ ] Zobrazit vzorek a nejistotu predikce (P2, typ: chybějící funkce)
+
+   Soubor/funkce: `app/statistics/score_predictor.py:ExactScorePredictor.predict`; `app/statistics/engine.py`; API/UI výsledku
+
+   Popis problému: Predikce vrací bodový odhad a pravděpodobnosti, ale uživatel potřebuje zároveň vidět stáří/velikost vzorku, pokrytí xG, použitý prior a omezení dat.
+
+   Navržené řešení: Předat do výstupu počet a období zápasů, xG coverage, chybějící metriky, prior-only stav, cutoff a měřitelný interval či kalibrovanou nejistotu. Nezaměňovat nízký vzorek za sebejistý bodový tip.
+
+   Ověření: API/CLI výstup i uložená predikce uvádějí stejné faktory; testy ověří nulový, malý a plný vzorek.
+
+   Závislosti: 9, 10, 15
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+13. [~] Oddělit tipované skóre od nejpravděpodobnějšího skóre (P2, typ: chyba funkce)
+
+   Soubor/funkce: `app/statistics/score_predictor.py:ExactScorePredictor.predict`; `app/api/server.py`; výstupy CLI/UI
+
+   Popis problému: U zápasu #745 bylo tipované skóre 2:1, ale modální přesné skóre bylo 1:1. Model vrací obě hodnoty ve statistikách, ale API/UI je nemusí zobrazovat samostatně.
+
+   Navržené řešení: Zachovat nová pole `most_likely_score`, `most_likely_score_probability` a `predicted_score_probability` i ve všech veřejných odpovědích a označit, že tipované skóre odpovídá pravděpodobnějšímu výsledku 1X2.
+
+   Ověření: Integrační test API a CLI ověří obě skóre/probability; regression case #745 nesmí zobrazovat 2:1 jako modální skóre.
+
+   Závislosti: žádné
+
+   Poznámka po dokončení: Výpočet i `factors_json` už obsahují rozlišené hodnoty a cílený test prošel; veřejné API/UI ještě ověřit.
+
+14. [ ] Rozšířit časový backtest a report metrik (P2, typ: vylepšení)
+
+   Soubor/funkce: `app/statistics/backtest.py`; `docs/backtest_report.json`
+
+   Popis problému: Jednorázový backtest výchozího modelu na 647 zápasech měl Brier 0,60073 vs. klimatologický 0,64136 a přesné skóre 11,1 %. Tento výsledek nevyhodnotil tuned parametry ani kalibraci a neprokazuje výkon v nedotčeném testu.
+
+   Navržené řešení: Zajistit walk-forward/expanding-origin vyhodnocení, časově oddělený vývoj, validaci a závěrečný test; srovnat s jednoduchým ligovým baseline a pouze pokud existují historické kurzy i s kurzovým baseline. Reportovat Brier, log loss, kalibrační křivky, intervaly nejistoty, počet zápasů a výsledky po sezonách.
+
+   Ověření: Opakovaný běh na stejné DB vytvoří reprodukovatelný report s cutoffem u každého zápasu a nedotčeným testovacím obdobím.
+
+   Závislosti: 9
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+15. [ ] Zabránit přeučení při ladění parametrů (P2, typ: chyba logiky)
+
+   Soubor/funkce: `app/statistics/backtest.py:tune`; `config/model_params.yaml`
+
+   Popis problému: Konfigurace `poisson-dc-context-v7+tuned` má uložené metriky holdoutu z dřívějšího ladění. Opakované použití stejného holdoutu k výběru parametrů z něj postupně činí validační data, ne nezávislý test.
+
+   Navržené řešení: Oddělit ladění, kalibraci a závěrečný test v čase; verzovat dataset, rozsahy parametrů a report. Config zapisovat jen při předem stanoveném zlepšení na validační části; nedotčenou testovací část nepoužívat při výběru.
+
+   Ověření: Test splitu potvrdí pořadí dat a nepřekryv period; report uloží hranice období a konfiguraci. Srovnat default/tuned na novém nepoužitém období.
+
+   Závislosti: 14
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+16. [ ] Vytvořit a ověřit kalibrační artefakt 1X2 (P2, typ: chybějící funkce)
+
+   Soubor/funkce: `app/statistics/calibration.py`; `app/statistics/engine.py`; `config/calibration_params.json`; `app/statistics/backtest.py`
+
+   Popis problému: Platt kalibrátor je implementován a produkční engine ho načítá, ale `config/calibration_params.json` chybí. Živé pravděpodobnosti jsou proto nekalibrované.
+
+   Navržené řešení: Fitovat Platt parametry jen z předchozích out-of-sample predikcí; porovnat kalibrované a nekalibrované Brier/log loss na pozdějším odděleném validačním období. Zapsat verzovaný soubor pouze při potvrzeném přínosu; jinak nechat predikci explicitně nekalibrovanou.
+
+   Ověření: Test načtení artefaktu, součtu pravděpodobností 1, časového oddělení a zlepšení/ne-zhoršení na validačním vzorku; uložená predikce uvede použití kalibrace.
+
+   Závislosti: 14, 15
+
+   Poznámka po dokončení: Kód načte kalibrátor, pokud soubor existuje; produkční config zatím chybí.
+
+17. [ ] Vyhodnotit sázení pouze proti ověřeným historickým kurzům [MANUÁLNĚ] (P2, typ: vylepšení)
+
+   Soubor/funkce: `app/statistics/backtest.py`; externí zdroj historických kurzů
+
+   Popis problému: Přesnost vítěze ani modal score neukazuje ziskovost; v repozitáři není potvrzen kompletní zdroj historických kurzů a časů dostupnosti.
+
+   Navržené řešení: Pokud se model používá k sázení, uživatel dodá/licencuje historické kurzy včetně času pořízení. Odečíst marži, simulovat pouze dostupné kurzy a fixovat strategii před závěrečným testem. Jinak bod označit jako mimo rozsah.
+
+   Ověření: Reprodukovatelný ROI report zahrne poplatky/marži, počet sázek, kurzové timestampy a období; bez ověřených dat se ROI netvrdí.
+
+   Závislosti: 14, 15
+
+   Poznámka po dokončení: Vyžaduje rozhodnutí, zda projekt vůbec slouží k sázení, a ověřený externí dataset.
+
+18. [ ] Zpřesnit souhrn běhu podle typů úloh (P3, typ: chyba funkce)
+
+   Soubor/funkce: `app/orchestrator/orchestrator.py`; reportovací API/CLI
+
+   Popis problému: Součet typu „SUCCESS: 24, FAILED: 2“ bez jmenovatele a typu úlohy může být mylně chápán jako research coverage.
+
+   Navržené řešení: Uvádět počty zápasů, běhů a jobů odděleně; pro každý typ jobu/doménu stav, coverage povinných domén a důvod `UNRESOLVED`.
+
+   Ověření: Test agregace ověří správné počty při více cyklech, retry a `NO_RESULT`; API report bude obsahovat jmenovatele.
+
+   Závislosti: 2, 8
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+19. [ ] Označovat statistickou predikci podle stavu research (P3, typ: chyba funkce)
+
+   Soubor/funkce: `app/api/server.py`; `app/ai/context_builder.py`; klientský výstup
+
+   Popis problému: Predikce může být uložena i když celý běh skončí `UNRESOLVED`; uživatel musí poznat, že výzkumný kontext nebyl úplný.
+
+   Navržené řešení: Zobrazit stav běhu, stav research, zdroj modelové predikce a kvalitu/omezení vstupních dat odděleně. Názvem „kompletní analýza“ označovat pouze splněné požadavky.
+
+   Ověření: API/CLI případy `COMPLETED`, `UNRESOLVED` a `INSUFFICIENT_DATA` zobrazí správné upozornění a stejný výsledek jako DB.
+
+   Závislosti: 8, 12, 13
+
+   Poznámka po dokončení: Zatím nevyplněna.
+
+20. [ ] Měřit a zlepšit dostupnost SearXNG/crawleru bez obcházení 403 (P3, typ: vylepšení)
+
+   Soubor/funkce: `app/search/searxng_client.py`; `app/crawler/crawler.py`; `services/searxng/core-config/settings.yml`; `scripts/configure_searxng.py`
+
+   Popis problému: Živý dotaz 5. 12. 2026 vrátil 0 výsledků; diagnostika zkušebního dotazu uvedla DuckDuckGo timeout a Yahoo HTTP error. 403 u zdroje je třeba respektovat, ne obcházet.
+
+   Navržené řešení: Měřit latenci a chyby podle enginu/domény; ověřit dostupné nakonfigurované enginy; pro dočasné výpadky použít omezený backoff a jiný povolený zdroj. U 403 zdroj přeskočit. Neměnit limiter ani seznam enginů bez doloženého měření.
+
+   Ověření: Test retry/backoff a chybové diagnostiky; lokální kontrola SearXNG přes preflight a jeden cílený dotaz s uvedenými aktivními/nefunkčními enginy.
+
+   Závislosti: 2, 5, 6, 8
+
+   Poznámka po dokončení: Aktuální výpadky enginů jsou doloženy jednorázovým dotazem; stabilní řešení neověřeno.
+
+21. [ ] Potvrdit produktovou politiku povinnosti profilů (P3, typ: chyba logiky)
+
+   Soubor/funkce: `app/orchestrator/policies.py:ResearchPolicy`; `app/orchestrator/coverage.py:CoverageEngine.evaluate_run`
+
+   Popis problému: Profily týmů jsou povinné a jejich chybění blokuje `COMPLETED`; u absencí je `NO_RESULT` tolerováno. Tato asymetrie musí odpovídat požadované kvalitě produktu.
+
+   Navržené řešení: Zachovat profily jako povinné a opravit jejich získávání; nebo výslovně zavést stav „predikce dokončena s omezeným research“ s minimálními požadavky na statistiku. `NO_RESULT` bez důkazů nikdy tiše nepovažovat za profil.
+
+   Ověření: Test matice statusů pro chybějící profil, absence, statistiku, audit a běh s omezeným research.
+
+   Závislosti: 3, 7, 8, 19
+
+   Poznámka po dokončení: Zatím nevyplněna; vyžaduje rozhodnutí vlastníka produktu.
+
+22. [ ] Sjednotit zastaralé informace v README (P3, typ: vylepšení)
+
+   Soubor/funkce: `README.md`; `app/statistics/score_predictor.py:ExactScorePredictor.MODEL_VERSION`
+
+   Popis problému: README popisuje model `poisson-dc-context-v5` a stav testů k 21. 10. 2026, zatímco aktuální kód používá řadu v7 a modelové parametry se dále vyvíjely.
+
+   Navržené řešení: Aktualizovat dokumentaci podle aktuálního modelu a ověřených příkazů/výsledků; historická čísla označit datem a nepředstavovat je jako současný stav.
+
+   Ověření: Porovnat model version a příkazy z README s aktuálním kódem; v dokumentaci nezůstane stará verze jako aktuální.
+
+   Závislosti: 14, 15
+
+   Poznámka po dokončení: Zatím nevyplněna.
