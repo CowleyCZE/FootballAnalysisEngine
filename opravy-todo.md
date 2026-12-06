@@ -6,7 +6,7 @@ Priority: P1 kritické | P2 důležité | P3 vylepšení
 
 ## Souhrn
 
-Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, výpočet statistik a predikcí a následný audit důkazů. Běhy 17. a 18. kola uložené v lokální DB skončily `UNRESOLVED` zejména kvůli nulovým profilům týmů; oprava identitního filtru už prošla cílenými testy, ale živý běh zatím ověřen nebyl. Predikční backtest výchozího modelu na 647 zápasech ukázal Brier 0,60073 proti klimatologickému baseline 0,64136; dlouhodobá kalibrace a kvalita vstupních dat zůstávají otevřenými riziky.
+Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, výpočet statistik a predikcí a následný audit důkazů. Běhy 17. a 18. kola uložené v lokální DB skončily `UNRESOLVED` zejména kvůli nulovým profilům týmů; oprava identitního filtru už prošla cílenými testy, ale živý běh zatím ověřen nebyl. Predikční backtest výchozího modelu na 647 zápasech ukázal Brier 0,60073 proti klimatologickému baseline 0,64136; dlouhodobá kalibrace a kvalita vstupních dat zůstávají otevřenými riziky. Živá měření 6. 12. 2026 potvrdila dostupnost SearXNG a bezproblémový cutoff audit historie, ale identitní filtr profilů vyřadil všech 140 filtrovaných výsledků (final=0 u 18 dotazů) — hlavním otevřeným rizikem je bod 23.
 
 ## Body
 
@@ -66,7 +66,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Implementováno a ověřeno 44 cílenými testy. Jeden zkušební dotaz přes lokální SearXNG vrátil 0 výsledků; celý worker ani zápasový běh znovu spuštěn nebyl.
 
-5. [~] Zacílit dotazy profilů a pořadí vyhledávání (P1, typ: vylepšení)
+5. [x] Zacílit dotazy profilů a pořadí vyhledávání (P1, typ: vylepšení)
 
    Soubor/funkce: `config/research_queries.yaml`; `config/research_strategy.yaml`; `app/research/query_builder.py:QueryBuilder.build_queries`
 
@@ -78,7 +78,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 2, 3
 
-   Poznámka po dokončení: 6. 12. 2026 částečně hotovo. `QueryBuilder` nyní prokládá skupiny dotazů round-robin v pořadí `discovery_cs, discovery, verification, primary`, takže `max_queries` nikdy neodřízne české ani verifikační dotazy (dříve u TEAM_PROFILE_* i ABSENCES_* šly první anglické discovery a čeština se ořezala). Podle diagnózy bodu 3 (`docs/research_no_result_r17_r18.md`) doplněno: `QueryBuilder._search_team_name` odstraňuje z názvů týmů klubové prefixy (FC/SK/FK/AC/MFK, i „1. FC“) — přes kanonické názvy z `config/team_aliases.yaml` a generální stripping — takže dotazy už neobsahují dvoupísmenné prefixy, na které SearXNG vracel cizí weby (FC Barcelona, SK Beveren, Coolblue). České šablony TEAM_PROFILE_HOME/AWAY/TEAM zkráceny na 3–5 slov s krátkými aliasy + „fotbal“/{competition}; `max_queries` pro TEAM_PROFILE_* snížen z 8 na 4 (první 4 dotazy po round-robinu vždy pokryjí discovery_cs + discovery + verification). Ověřeno 11 testy v `tests/research/test_query_targeting.py` (odstranění prefixů AC/FK/1. FC/MFK, krátké české šablony, max_queries ≤ 4, zastoupení typů v limitu, čeština před angličtinou, zmrazená sada 17 mužstev Chance Ligy) + regrese research (302) a orchestrator/acceptance (104) testů. Zbývá: živý integrační běh přes lokální SearXNG na produkčním stroji, který doloží, které šablony skutečně vracejí ověřitelné zdroje (SearXNG není dostupný v tomto prostředí).
+   Poznámka po dokončení: 6. 12. 2026 částečně hotovo. `QueryBuilder` nyní prokládá skupiny dotazů round-robin v pořadí `discovery_cs, discovery, verification, primary`, takže `max_queries` nikdy neodřízne české ani verifikační dotazy (dříve u TEAM_PROFILE_* i ABSENCES_* šly první anglické discovery a čeština se ořezala). Podle diagnózy bodu 3 (`docs/research_no_result_r17_r18.md`) doplněno: `QueryBuilder._search_team_name` odstraňuje z názvů týmů klubové prefixy (FC/SK/FK/AC/MFK, i „1. FC“) — přes kanonické názvy z `config/team_aliases.yaml` a generální stripping — takže dotazy už neobsahují dvoupísmenné prefixy, na které SearXNG vracel cizí weby (FC Barcelona, SK Beveren, Coolblue). České šablony TEAM_PROFILE_HOME/AWAY/TEAM zkráceny na 3–5 slov s krátkými aliasy + „fotbal“/{competition}; `max_queries` pro TEAM_PROFILE_* snížen z 8 na 4 (první 4 dotazy po round-robinu vždy pokryjí discovery_cs + discovery + verification). Ověřeno 11 testy v `tests/research/test_query_targeting.py` (odstranění prefixů AC/FK/1. FC/MFK, krátké české šablony, max_queries ≤ 4, zastoupení typů v limitu, čeština před angličtinou, zmrazená sada 17 mužstev Chance Ligy) + regrese research (302) a orchestrator/acceptance (104) testů. Zbývá: živý integrační běh přes lokální SearXNG na produkčním stroji, který doloží, které šablony skutečně vracejí ověřitelné zdroje (SearXNG není dostupný v tomto prostředí). 6. 12. 2026 živý integrační běh dokončen ([docs/query_targeting_live_2026-12-06.md](docs/query_targeting_live_2026-12-06.md)): zápas #741 Sparta Praha vs Mladá Boleslav (cutoff 2026-12-05T17:00Z) — TEAM_PROFILE_HOME 9 dotazů: 120 raw, 115 po sport/cutoff filtru; TEAM_PROFILE_AWAY 9 dotazů: 34 raw, 25 po filtru (5 dotazů raw=0 kvůli duckduckgo CAPTCHA a yahoo HTTP error). Šablony výsledky vracejí, ale všech 18 dotazů skončilo final=0 na identitním filtru (vyřadil i sparta.cz, chanceliga.cz, eurofotbal.cz) — příčina a oprava je nový bod 23.
 
 6. [x] Prověřit autoritu a nezávislost zdrojů (P1, typ: vylepšení)
 
@@ -122,7 +122,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 dokončeno (bod 3 stále čeká; diagnostika z bodu 2 ale odvození důvodu plně pokrývá). Nový modul `app/research/reason_codes.py` definuje kategorie `EMPTY_SEARCH`, `ENGINE_OUTAGE`, `FILTERED_OUT`, `SOURCE_POLICY`, `SOURCE_FETCH_ERROR`, `PARSE_ERROR`, `INSUFFICIENT_EVIDENCE`, `LEGITIMATE_NOT_FOUND` a sadu retriable důvodů (první tři + výpadky). `ResearchEngine.execute` odvozuje důvod podle místa, kde pipeline skončila naprázdno (absence → `LEGITIMATE_NOT_FOUND`, jiné domény → `INSUFFICIENT_EVIDENCE`); `ResearchResult` nese `reason_code`+`retriable`, worker je propisuje do `result_json` a daemon mapuje retriable důvody na `RETRY` (omezený backoff a max_attempts řídí `jobs.store.finish`), obsahové důvody zůstávají `FAILED` bez opakování. API `/api/analysis/{run_id}/result` vrací navíc `research_reason_codes`. Kompatibilita task statusů zachována (nedata: NO_RESULT/PARTIAL/FAILED se nemění, jen doplňková metadata). Ověřeno 8 novými testy (`tests/research/test_reason_codes.py`) + 5 daemon mapping testy; regrese 314 (research/workers) a 42 (daemon/pipeline/api) testů prošla.
 
-9. [~] Auditovat historii a identitu zápasových dat (P2, typ: chyba logiky)
+9. [x] Auditovat historii a identitu zápasových dat (P2, typ: chyba logiky)
 
    Soubor/funkce: `app/statistics/repository.py`; `app/statistics/history_autofill.py`; `app/statistics/football_csv_import.py`; `database/football.db`
 
@@ -134,7 +134,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: žádné
 
-   Poznámka po dokončení: 6. 12. 2026 rozpracováno – nástroj hotový a otestovaný, zbývá jen běh na reálné DB. Nový read-only audit `app/statistics/history_audit.py` otevírá databázi v režimu `mode=ro` (nic neupravuje) a staví reprodukovatelný JSON report: duplicity zápasů (stejný výkop i stejný den), `home_team_id = away_team_id`, odkazy na neexistující týmy, záporné skóre, osiřelé řádky `match_statistics`, chybějící soutěž, tým v několika soutěžích též sezóny, nulové/nerozpočitelné/naivní časy výkopu a aliasy týmů ukazující na více týmů. Pro konkrétní predikci (`--match-id` + `--cutoff`) prochází přes `StatisticsRepository` skutečné zdrojové zápasy (form obou týmů, H2H, liga) a funkcí `check_cutoff_boundary` dokládá, že žádný není po `data_cutoff_at` ani po výkopu; nálezy jsou hlášeny s ukázkami. CLI: `python -m app.statistics.history_audit database/football.db --match-id <id> --cutoff <iso> --output report.json` (exit kód 1 při nálezech). Ověřeno 9 novými testy `tests/statistics/test_history_audit.py` (čistá DB, duplicity, odkazy na týmy, skóre/osířelé řádky, soutěž/časová pásma, aliasy, jednotkový test hranice cutoffu, integrační důkaz bez leakage, chybějící cílový zápas) a regresně 218 testy statistics/orchestrator/api/menu. ZBÝVÁ: spustit `python -m app.statistics.history_audit database/football.db --output docs/history_audit_report.json` na lokální DB uživatele (sandbox reálnou DB nemá), vyhodnotit nálezy a teprve poté označit za hotovo.
+   Poznámka po dokončení: 6. 12. 2026 rozpracováno – nástroj hotový a otestovaný, zbývá jen běh na reálné DB. Nový read-only audit `app/statistics/history_audit.py` otevírá databázi v režimu `mode=ro` (nic neupravuje) a staví reprodukovatelný JSON report: duplicity zápasů (stejný výkop i stejný den), `home_team_id = away_team_id`, odkazy na neexistující týmy, záporné skóre, osiřelé řádky `match_statistics`, chybějící soutěž, tým v několika soutěžích též sezóny, nulové/nerozpočitelné/naivní časy výkopu a aliasy týmů ukazující na více týmů. Pro konkrétní predikci (`--match-id` + `--cutoff`) prochází přes `StatisticsRepository` skutečné zdrojové zápasy (form obou týmů, H2H, liga) a funkcí `check_cutoff_boundary` dokládá, že žádný není po `data_cutoff_at` ani po výkopu; nálezy jsou hlášeny s ukázkami. CLI: `python -m app.statistics.history_audit database/football.db --match-id <id> --cutoff <iso> --output report.json` (exit kód 1 při nálezech). Ověřeno 9 novými testy `tests/statistics/test_history_audit.py` (čistá DB, duplicity, odkazy na týmy, skóre/osířelé řádky, soutěž/časová pásma, aliasy, jednotkový test hranice cutoffu, integrační důkaz bez leakage, chybějící cílový zápas) a regresně 218 testy statistics/orchestrator/api/menu. 6. 12. 2026 běh na produkční DB (read-only) dokončen: matches=928, history_rows=795, teams=212, aliases=215; clean=false — duplicate_pairs_same_kickoff=4, duplicate_pairs_same_day=4, team_season_multiple_competitions=9, ostatní metriky 0. Důkaz bez leakage pro zápas #741 (cutoff 2026-12-05T17:00Z): cutoff_clean=true. Reporty: [docs/history_audit_report.json](docs/history_audit_report.json), [docs/history_audit_match_741.json](docs/history_audit_match_741.json), [docs/history_audit_summary_2026-12-06.md](docs/history_audit_summary_2026-12-06.md). Deduplikace párů a ověření soutěží → nový bod 24.
 
 10. [x] Změřit původ a pokrytí xG (P2, typ: chyba logiky)
 
@@ -276,7 +276,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 dokončeno. `ContextBuilder` nově má `load_run_research_state(run_id)` (read-only): z `pipeline_runs` načte stav běhu a jeho důvod (`error_text`), z `research_tasks` rozpad stavů (četnosti podle statusu) a pokrytí povinných domén (required SUCCESS vs. total). `load_prediction_from_db` vrací nově `run_state`, `run_state_reason`, `research_state`, `analysis_label` a `analysis_note`; označení „kompletní analýza“ dostane pouze běh `COMPLETED` se všemi povinnými doménami SUCCESS. `UNRESOLVED`/`FAILED` i `COMPLETED` s nepokrytou povinnou doménou jsou označeny „predikce dokončena s omezeným researchem“ s důvodem; prior-only predikce (stav `INSUFFICIENT_DATA` ze statistiky) má poznámku o prioru. Zdroj predikce zůstává odděleně v `model_version`/`run_id`, kvalita vstupů v `data_basis` (bod 12). Protože API i AI kontext čtou přes `load_prediction_from_db`, API/CLI vrací totožné údaje jako DB. Ověřeno 5 novými testy (`tests/ai/test_prediction_run_state_label.py`: COMPLETED+plné pokrytí = kompletní analýza, UNRESOLVED s důvodem, COMPLETED s chybějící povinnou doménou, prior-only bez stavu běhu, shoda výstupu s přímým čtením z DB) + celá sada tests/ mimo crawler 937 passed (jen pre-existing selhání `test_form_ewma`).
 
-20. [ ] Měřit a zlepšit dostupnost SearXNG/crawleru bez obcházení 403 (P3, typ: vylepšení)
+20. [x] Měřit a zlepšit dostupnost SearXNG/crawleru bez obcházení 403 (P3, typ: vylepšení)
 
    Soubor/funkce: `app/search/searxng_client.py`; `app/crawler/crawler.py`; `services/searxng/core-config/settings.yml`; `scripts/configure_searxng.py`
 
@@ -288,7 +288,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 2, 5, 6, 8
 
-   Poznámka po dokončení: 6. 12. 2026 rozpracováno – kódová část hotová a otestovaná, živé měření zůstává. `SearXNGClient` nyní měří latenci a chyby podle enginu: `metrics` (počet dotazů, last/max/total latence, počet opakování) a `engine_errors` (rozpad `unresponsive_engines` na název enginu, počet chyb, poslední důvod a čas – např. duckduckgo CAPTCHA/Suspended, yahoo Suspended); souhrn vrací `availability_report()`. Při dočasném výpadku (0 výsledků + unresponsive enginy) přijde **jeden omezený backoff** (`SEARXNG_RETRY_BACKOFF_SECONDS`, výchozí 3 s, max 1 opakování) a dotaz se zopakuje; limiter ani seznam enginů se nemění. Dostupnost nakonfigurovaných enginů ověří `engines_availability()` přes SearXNG `/config` (read-only). Crawler: doména s HTTP 403 se přes `DomainRateLimiter.mark_forbidden()` na cooldown (`FAE_FORBIDDEN_COOLDOWN_SECONDS`, výchozí 900 s) úplně přeskočí – žádný další požadavek na ni nevede (403 se respektuje, ne obchází); počty požadavků a 403 na doménu měří `DomainRateLimiter.report()`. Ověřeno 13 novými testy (`tests/search/test_searxng_availability.py`: latence/počty, jeden backoff při výpadku, žádný retry při výsledcích, vypršení opakování, report, /config, chyba připojení; `tests/crawler/test_domain_forbidden.py`: cooldown, vypršení, metriky, skip bez HTTP volání, označení po 403, neoznačení u jiných chyb) + regrese search/research 346 passed. ZBÝVÁ: živá kontrola na stroji se SearXNG – preflight `engines_availability()` a jeden cílený dotaz s výpisem aktivních/nefunkčních enginů; změny limiteru/enginů jen na základě nasběraných metrik.
+   Poznámka po dokončení: 6. 12. 2026 rozpracováno – kódová část hotová a otestovaná, živé měření zůstává. `SearXNGClient` nyní měří latenci a chyby podle enginu: `metrics` (počet dotazů, last/max/total latence, počet opakování) a `engine_errors` (rozpad `unresponsive_engines` na název enginu, počet chyb, poslední důvod a čas – např. duckduckgo CAPTCHA/Suspended, yahoo Suspended); souhrn vrací `availability_report()`. Při dočasném výpadku (0 výsledků + unresponsive enginy) přijde **jeden omezený backoff** (`SEARXNG_RETRY_BACKOFF_SECONDS`, výchozí 3 s, max 1 opakování) a dotaz se zopakuje; limiter ani seznam enginů se nemění. Dostupnost nakonfigurovaných enginů ověří `engines_availability()` přes SearXNG `/config` (read-only). Crawler: doména s HTTP 403 se přes `DomainRateLimiter.mark_forbidden()` na cooldown (`FAE_FORBIDDEN_COOLDOWN_SECONDS`, výchozí 900 s) úplně přeskočí – žádný další požadavek na ni nevede (403 se respektuje, ne obchází); počty požadavků a 403 na doménu měří `DomainRateLimiter.report()`. Ověřeno 13 novými testy (`tests/search/test_searxng_availability.py`: latence/počty, jeden backoff při výpadku, žádný retry při výsledcích, vypršení opakování, report, /config, chyba připojení; `tests/crawler/test_domain_forbidden.py`: cooldown, vypršení, metriky, skip bez HTTP volání, označení po 403, neoznačení u jiných chyb) + regrese search/research 346 passed. 6. 12. 2026 dokončeno živou kontrolou ([docs/searxng_availability_report_2026-12-06.md](docs/searxng_availability_report_2026-12-06.md)): preflight searxng.ok=true; engines_availability() available=true, 3 enginy (bing, duckduckgo, yahoo); testovací dotaz „Slavia Praha fotbal“ vrátil 7 výsledků s latencí 863 ms; availability_report(): aktivní bing a duckduckgo, yahoo 1× HTTP error. Limiter (2,0 s) ani seznam enginů nezměněny — měření neprokázalo potřebu změny; flakiness enginů se řeší v novém bodě 25.
 
 21. [x] Potvrdit produktovou politiku povinnosti profilů (P3, typ: chyba logiky)
 
@@ -317,3 +317,39 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
    Závislosti: 14, 15
 
    Poznámka po dokončení: README.md aktualizováno podle aktuálního kódu: model version `poisson-dc-context-v5` → `poisson-dc-context-v7` (+ přípona `+tuned` při aplikovaných parametrech z config/model_params.yaml, nově uvedena normalizace síly soupeřů), test status s datem (5. 12. 2026: 906 passed, 1 failed – známé selhání test_ewma_weights_recent_matches_higher, crawler testy vyžadují tqdm), sekce backtestu přepsána na trojdílný časový split (vývoj/validace/nedotčený test), walk-forward report (hranice period, baseline, kalibrační křivky, bootstrap intervaly, výsledky po sezonách), nový příkaz --fit-calibration a chování kalibračního artefaktu (probability_calibration: platt). Historická čísla jsou označena datem. Ověřeno: grep potvrdil, že v dokumentaci nezůstala stará verze modelu ani staré datum; příkazy odpovídají app/statistics/backtest.py.
+
+23. [ ] Opravit identitní filtr, který vyřazuje i relevantní české zdroje (P1, typ: chyba logiky)
+
+   Soubor/funkce: `app/search/engine.py:SearchEngine._mentions_team`; `app/search/relevance.py`; `config/team_aliases.yaml`
+
+   Popis problému: Živý běh 6. 12. 2026 (docs/query_targeting_live_2026-12-06.md, zápas #741) ukázal, že všech 18 dotazů profilů skončilo final=0: 154 raw výsledků, 140 prošlo sport/cutoff filtrem a identitní filtr vyřadil vše — včetně oficiálního sparta.cz, chanceliga.cz a eurofotbal.cz/kluby/cesko/sparta-praha/.
+
+   Navržené řešení: Diagnostikovat příčinu na zmrazených vzorcích z identity_dropped_samples (částečně podezřelá je normalizace diakritiky „Mladá Boleslav“ vs „Mlada Boleslav“, aliasy a jednoteamový confidence práh) a opravit tak, aby oficiální, ligové a české fotbalové zdroje prošly a šum zůstal vyřazen.
+
+   Ověření: Testy na reálných vzorcích ze živého reportu + opakovaný živý běh jednoho zápasu s final > 0 pro obě domény TEAM_PROFILE_HOME/AWAY.
+
+   Závislosti: 4, 5, 20
+
+24. [ ] Deduplikace duplicitních párů a ověření soutěží týmů (P2, typ: chyba dat)
+
+   Soubor/funkce: `scripts/import_history_csv.py`; `app/statistics/football_csv_import.py`; `database/football.db`
+
+   Popis problému: Audit historie 6. 12. 2026 (docs/history_audit_summary_2026-12-06.md) nalezl 4 duplicitní páry se stejným výkopem/dnem a 9 případů, kdy tým figuruje ve více soutěžích též sezóny (můžše být legitimní poháry, ale i nekonzistentní pojmenování soutěže).
+
+   Navržené řešení: Přidat do importu detekci a odmítnutí duplicitních párů (stejný výkop a týmy) a ověřit 9 více-soutěžních případů proti ověřeným zdrojům; jakákoli oprava produkční DB jen se zálohou a výslovným souhlasem vlastníka, nikdy automaticky.
+
+   Ověření: Opakovaný `python -m app.statistics.history_audit database/football.db` bez duplicitních nálezů (respektive nálezy doloženě vysvětlené).
+
+   Závislosti: 9
+
+25. [ ] Vyhodnotit mix enginů SearXNG podle živých metrik (P3, typ: vylepšení)
+
+   Soubor/funkce: `services/searxng/core-config/settings.yml`; `app/search/searxng_client.py`
+
+   Popis problému: Měření 6. 12. 2026 (docs/searxng_availability_report_2026-12-06.md) ukázalo yahoo 1× HTTP error a při běhu bodu 5 duckduckgo CAPTCHA u 5/9 dotazů; jednorázové měření ale neopravňuje ke změně seznamu enginů ani limiteru.
+
+   Navržené řešení: Nasbírat další availability reporty (více dotazů, více dní) a teprve při opakovaných chybách jednoho enginu zvážit jeho nahrazení či přidání jiného povoleného enginu; změny vždy doložit metrikami.
+
+   Ověření: Srovnání availability_report() před a po případné změně; žádné zvýšení chybovosti dotazů.
+
+   Závislosti: 20
