@@ -1,0 +1,243 @@
+{
+  "audit": "history_readonly",
+  "clean": false,
+  "cutoff_audit": {
+    "clean": true,
+    "cutoff_datetime": "2026-12-05T17:00:00+00:00",
+    "found": true,
+    "kickoff": "2026-12-05T17:00:00+00:00",
+    "sources": {
+      "head_to_head": {
+        "after_cutoff": {
+          "count": 0,
+          "samples": []
+        },
+        "at_or_after_kickoff": {
+          "count": 0,
+          "samples": []
+        },
+        "clean": true,
+        "rows_checked": 5,
+        "unparseable": {
+          "count": 0,
+          "samples": []
+        }
+      },
+      "league_matches": {
+        "after_cutoff": {
+          "count": 0,
+          "samples": []
+        },
+        "at_or_after_kickoff": {
+          "count": 0,
+          "samples": []
+        },
+        "clean": true,
+        "rows_checked": 712,
+        "unparseable": {
+          "count": 0,
+          "samples": []
+        }
+      },
+      "recent_matches_team_1": {
+        "after_cutoff": {
+          "count": 0,
+          "samples": []
+        },
+        "at_or_after_kickoff": {
+          "count": 0,
+          "samples": []
+        },
+        "clean": true,
+        "rows_checked": 5,
+        "unparseable": {
+          "count": 0,
+          "samples": []
+        }
+      },
+      "recent_matches_team_12": {
+        "after_cutoff": {
+          "count": 0,
+          "samples": []
+        },
+        "at_or_after_kickoff": {
+          "count": 0,
+          "samples": []
+        },
+        "clean": true,
+        "rows_checked": 5,
+        "unparseable": {
+          "count": 0,
+          "samples": []
+        }
+      }
+    },
+    "target_match_id": 741
+  },
+  "db_path": "database/football.db",
+  "generated_at": "2026-12-06T15:38:05.297171+00:00",
+  "issues": {
+    "aliases": {
+      "alias_points_to_multiple_teams": {
+        "count": 0,
+        "samples": []
+      }
+    },
+    "competitions": {
+      "missing_competition": {
+        "count": 0,
+        "samples": []
+      },
+      "team_season_multiple_competitions": {
+        "count": 9,
+        "samples": [
+          {
+            "competitions": "1,5,6",
+            "season": "2026-2027",
+            "team_id": 1
+          },
+          {
+            "competitions": "1,6",
+            "season": "2026-2027",
+            "team_id": 3
+          },
+          {
+            "competitions": "1,5",
+            "season": "2026-2027",
+            "team_id": 6
+          },
+          {
+            "competitions": "1,6",
+            "season": "2026-2027",
+            "team_id": 12
+          },
+          {
+            "competitions": "1,6",
+            "season": "2026-2027",
+            "team_id": 17
+          },
+          {
+            "competitions": "1,2",
+            "season": "2026-2027",
+            "team_id": 18
+          },
+          {
+            "competitions": "1,3,4,6",
+            "season": "2026-2027",
+            "team_id": 19
+          },
+          {
+            "competitions": "1,6",
+            "season": "2026-2027",
+            "team_id": 216
+          },
+          {
+            "competitions": "1,6",
+            "season": "2026-2027",
+            "team_id": 217
+          }
+        ]
+      }
+    },
+    "duplicates": {
+      "duplicate_pairs_same_day": {
+        "count": 4,
+        "samples": [
+          {
+            "away_team_id": 5,
+            "count": 4,
+            "day": "2026-10-31",
+            "home_team_id": 216,
+            "match_ids": "705,943,944,975"
+          },
+          {
+            "away_team_id": 216,
+            "count": 4,
+            "day": "2026-11-07",
+            "home_team_id": 217,
+            "match_ids": "714,947,976,980"
+          },
+          {
+            "away_team_id": 8,
+            "count": 2,
+            "day": "2026-11-04",
+            "home_team_id": 17,
+            "match_ids": "712,979"
+          },
+          {
+            "away_team_id": 12,
+            "count": 2,
+            "day": "2026-10-24",
+            "home_team_id": 19,
+            "match_ids": "4,677"
+          }
+        ]
+      },
+      "duplicate_pairs_same_kickoff": {
+        "count": 4,
+        "samples": [
+          {
+            "away_team_id": 5,
+            "count": 4,
+            "home_team_id": 216,
+            "scheduled_at": "2026-10-31T14:00:00+00:00"
+          },
+          {
+            "away_team_id": 216,
+            "count": 4,
+            "home_team_id": 217,
+            "scheduled_at": "2026-11-07T14:00:00+00:00"
+          },
+          {
+            "away_team_id": 8,
+            "count": 2,
+            "home_team_id": 17,
+            "scheduled_at": "2026-11-04T17:00:00+00:00"
+          },
+          {
+            "away_team_id": 12,
+            "count": 2,
+            "home_team_id": 19,
+            "scheduled_at": "2026-10-24T16:00:00+00:00"
+          }
+        ]
+      }
+    },
+    "scores": {
+      "negative_goals": {
+        "count": 0,
+        "samples": []
+      },
+      "orphaned_statistics": {
+        "count": 0,
+        "samples": []
+      }
+    },
+    "team_references": {
+      "home_equals_away": {
+        "count": 0,
+        "samples": []
+      },
+      "missing_team_rows": {
+        "count": 0,
+        "samples": []
+      }
+    },
+    "timezones": {
+      "naive_kickoff_time": {
+        "count": 0,
+        "samples": []
+      },
+      "null_or_unparseable_kickoff": {
+        "count": 0,
+        "samples": []
+      }
+    }
+  },
+  "totals": {
+    "aliases": 215,
+    "history_rows": 795,
+    "matches": 928,
+    "teams": 212
+  }
+}
