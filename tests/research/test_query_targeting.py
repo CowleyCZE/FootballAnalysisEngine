@@ -5,6 +5,8 @@
 """
 from datetime import datetime
 
+import yaml
+
 from app.research.models import ResearchTask
 from app.research.query_builder import QueryBuilder
 from app.research.source_policy import SourcePolicy
@@ -89,3 +91,45 @@ def test_general_match_domain_keeps_both_teams():
     queries = qb.build_queries(_task(domain="GENERAL"))
     assert queries
     assert any("Sparta Praha" in q["query"] and "Slavia Praha" in q["query"] for q in queries)
+
+
+def test_two_letter_club_prefixes_removed_from_queries():
+    qb = QueryBuilder()
+    home_queries = qb.build_queries(_task(home="AC Sparta Praha", away="FK Pardubice", domain="TEAM_PROFILE_HOME"))
+    away_queries = qb.build_queries(_task(home="AC Sparta Praha", away="FK Pardubice", domain="TEAM_PROFILE_AWAY"))
+    queries = home_queries + away_queries
+    assert queries
+    for q in queries:
+        assert "AC Sparta" not in q["query"], q["query"]
+        assert "FK Pardubice" not in q["query"], q["query"]
+    assert any("Sparta Praha" in q["query"] for q in queries)
+    assert any("Pardubice" in q["query"] for q in queries)
+
+
+def test_numeric_and_mfk_prefixes_removed_from_queries():
+    qb = QueryBuilder()
+    home_queries = qb.build_queries(_task(home="1. FC Slov\u00e1cko", away="MFK Karvin\u00e1", domain="FORM_HOME"))
+    away_queries = qb.build_queries(_task(home="1. FC Slov\u00e1cko", away="MFK Karvin\u00e1", domain="FORM_AWAY"))
+    queries = home_queries + away_queries
+    assert queries
+    for q in queries:
+        assert "FC Slov\u00e1cko" not in q["query"], q["query"]
+        assert "MFK Karvin\u00e1" not in q["query"], q["query"]
+    assert any("Slov\u00e1cko" in q["query"] for q in queries)
+    assert any("Karvin\u00e1" in q["query"] for q in queries)
+
+
+def test_team_profile_max_queries_reduced():
+    policy = SourcePolicy()
+    for domain in ("TEAM_PROFILE_HOME", "TEAM_PROFILE", "TEAM_PROFILE_AWAY"):
+        assert policy.get_strategy(domain)["max_queries"] <= 4, domain
+
+
+def test_team_profile_czech_templates_short_with_fotbal_or_competition():
+    with open("config/research_queries.yaml", encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    for domain in ("TEAM_PROFILE_HOME", "TEAM_PROFILE", "TEAM_PROFILE_AWAY"):
+        templates = config[domain]["discovery_cs"]
+        for tpl in templates:
+            assert len(tpl.split()) <= 5, (domain, tpl)
+        assert any("fotbal" in tpl or "{competition}" in tpl for tpl in templates), domain

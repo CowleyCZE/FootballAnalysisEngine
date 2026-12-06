@@ -1,14 +1,27 @@
 import re
 import hashlib
+from functools import lru_cache
+from pathlib import Path
+
 import yaml
 from typing import List, Dict, Any
 from app.research.models import ResearchTask
+from app.statistics.history_autofill import ALIASES_FILE, canonical_team_key, resolve_team_key
 
 class QueryBuilder:
     # TODO bod 5: pořadí skupin dotazů pro prokládání. Čeština (discovery_cs) jde
     # první, aby limit `max_queries` nikdy nevynechal české ověřovací dotazy pro
     # Chance Ligu; následují anglické discovery, verifikace a primární zdroje.
     TYPE_ORDER = ("discovery_cs", "discovery", "verification", "primary")
+
+    # Bod 5 (diagnostika NO_RESULT 17./18. kola): dvou- i tri-pismenne klubove
+    # prefixy (FC/SK/FK/AC/MFK...) vracely v SearXNG cizi weby (FC Barcelona,
+    # SK Beveren, Coolblue...), takze identitni filtr vyradil vse. Dotazy proto
+    # pouzivaji kratke aliasy bez prefixu + "fotbal"/{competition} v ceskych sablonach.
+    _CLUB_TOKENS = {
+        "fc", "fk", "sk", "ac", "as", "sc", "afc", "sfc", "ssc", "mfk",
+        "bk", "ks", "cf", "tj", "ifk", "bfc", "skfc",
+    }
 
     def __init__(self, config_path: str = "config/research_queries.yaml"):
         self.config = self._load_config(config_path)
@@ -25,8 +38,8 @@ class QueryBuilder:
         queries = []
 
         context = {
-            "home_team": task.home_team or "",
-            "away_team": task.away_team or "",
+            "home_team": self._search_team_name(task.home_team or ""),
+            "away_team": self._search_team_name(task.away_team or ""),
             "competition": task.competition or "",
             "match_date": task.scheduled_at.strftime("%Y-%m-%d") if task.scheduled_at else "",
             "venue": task.venue or ""
@@ -85,6 +98,39 @@ class QueryBuilder:
                 break
             idx += 1
         return interleaved
+
+    @staticmethod
+    @lru_cache(maxsize=8)
+    def _canonical_display_names(path: str) -> Dict[str, str]:
+        file = Path(path)
+        if yaml is None or not file.exists():
+            return {}
+        try:
+            data = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+        except Exception:
+            return {}
+        return {canonical_team_key(str(k)): str(k) for k in (data.get("aliases") or {})}
+
+    @classmethod
+    def _search_team_name(cls, name: str) -> str:
+        if not name:
+            return ""
+        display = cls._canonical_display_names(str(ALIASES_FILE))
+        resolved = resolve_team_key(name)
+        if resolved in display:
+            return display[resolved]
+        return cls._strip_club_prefix(name) or name
+
+    @classmethod
+    def _strip_club_prefix(cls, name: str) -> str:
+        tokens = name.split()
+        while tokens:
+            first = re.sub(r"\W", "", tokens[0], flags=re.UNICODE).lower()
+            if first.isdigit() or first in cls._CLUB_TOKENS:
+                tokens = tokens[1:]
+            else:
+                break
+        return " ".join(tokens)
 
     def _sanitize_query(self, query: str) -> str:
         q = re.sub(r'\b(None|null|{}|\{\})\b', '', query, flags=re.IGNORECASE)

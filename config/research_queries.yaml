@@ -126,45 +126,45 @@ TRAVEL_FATIGUE_AWAY:
     - "{away_team} program zápasů únava odpočinek cestování"
 
 TEAM_PROFILE_HOME:
-  # TODO bod 5: cílené šablony pro české názvy a témata Chance Ligy.
-  # discovery_cs zůstává první (QueryBuilder prokládá typy), klubové zdroje,
-  # tabulka/forma a aktuální zprávy mají vyhrazené dotazy v obou jazycích.
+  # TODO bod 5: krátké šablony (3-5 slov) podle diagnózy NO_RESULT 17./18. kola
+  # (docs/research_no_result_r17_r18.md). Klubové prefixy (FC/SK/FK/AC) odstraňuje
+  # QueryBuilder, takže šablony pracují s krátkými aliasy + "fotbal"/{competition}.
   discovery_cs:
-    - "{home_team} tabulka {competition} body skóre forma"
-    - "{home_team} zranění suspendace trenér sestava aktuálně"
-    - "{home_team} klub aktuální zprávy {competition}"
+    - "{home_team} fotbal tabulka {competition}"
+    - "{home_team} zranění suspendace sestava"
+    - "{home_team} fotbal aktuální zprávy"
   discovery:
-    - "{home_team} injury suspension team news {match_date}"
-    - "{home_team} recent form last 5 matches results"
-    - "{home_team} league table position points goal difference"
-    - "{home_team} official club website team news"
+    - "{home_team} injury team news {match_date}"
+    - "{home_team} recent form results"
+    - "{home_team} league table position"
+    - "{home_team} official club website"
   verification:
-    - "{home_team} official team news injuries suspension"
-    - "{home_team} official league table statistics"
+    - "{home_team} team news injuries"
+    - "{home_team} league table statistics"
 
 TEAM_PROFILE:
   discovery_cs:
-    - "{home_team} tabulka výsledky forma statistiky"
-    - "{home_team} zranění suspendace trenér týmové zprávy"
-    - "{home_team} klub aktuální zprávy {competition}"
+    - "{home_team} fotbal tabulka výsledky"
+    - "{home_team} zranění suspendace sestava"
+    - "{home_team} fotbal aktuální zprávy"
   discovery:
-    - "{home_team} injury suspension team news"
-    - "{home_team} recent form last matches results"
-    - "{home_team} league table position points goal difference"
-    - "{home_team} official club website team news"
+    - "{home_team} injury team news"
+    - "{home_team} recent form results"
+    - "{home_team} league table position"
+    - "{home_team} official club website"
   verification:
-    - "{home_team} official team news statistics"
+    - "{home_team} team news statistics"
 
 TEAM_PROFILE_AWAY:
   discovery_cs:
-    - "{away_team} tabulka {competition} body skóre forma"
-    - "{away_team} zranění suspendace trenér sestava aktuálně"
-    - "{away_team} klub aktuální zprávy {competition}"
+    - "{away_team} fotbal tabulka {competition}"
+    - "{away_team} zranění suspendace sestava"
+    - "{away_team} fotbal aktuální zprávy"
   discovery:
-    - "{away_team} injury suspension team news {match_date}"
-    - "{away_team} recent form last 5 matches results"
-    - "{away_team} league table position points goal difference"
-    - "{away_team} official club website team news"
+    - "{away_team} injury team news {match_date}"
+    - "{away_team} recent form results"
+    - "{away_team} league table position"
+    - "{away_team} official club website"
   verification:
-    - "{away_team} official team news injuries suspension"
-    - "{away_team} official league table statistics"
+    - "{away_team} team news injuries"
+    - "{away_team} league table statistics"
