@@ -262,7 +262,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 dokončeno. Nová metoda `MasterOrchestrator.build_run_summary(run_id)` (app/orchestrator/orchestrator.py) agreguje souhrn běhu s jmenovateli: počty zápasů/běhů pro zápas/jobů/research úloh (`counts`), rozpad jobů podle typu a stavu (`jobs_by_type`), povinné joby bez SUCCESS včetně přijatého research dle policy (`required_jobs.items[].accepted`), research reason codes a příznaky retriable z výsledků RESEARCH jobů (napojeno na bod 8), coverage povinných research domén (`domains.required_tasks_successful`/`required_tasks`, rozpad `by_domain`) a důvod UNRESOLVED z `pipeline_runs.error_text`. Souhrn zobrazuje CLI menu (Stav analýzy – město původního plochého „SUCCESS: 24, FAILED: 2“) i API `GET /api/analysis/{run_id}` (nové pole `summary`). Ověřeno 4 novými testy `tests/orchestrator/test_run_summary.py` (rozpad typů/stavů s jmenovatelem, reason codes a povinné joby s tolerovaným research, coverage domén, 2 běhy jednoho zápasu + neznámý run) a regresně 100 testy orchestrator/api/menu.
 
-19. [ ] Označovat statistickou predikci podle stavu research (P3, typ: chyba funkce)
+19. [x] Označovat statistickou predikci podle stavu research (P3, typ: chyba funkce)
 
    Soubor/funkce: `app/api/server.py`; `app/ai/context_builder.py`; klientský výstup
 
@@ -274,7 +274,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 8, 12, 13
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno. `ContextBuilder` nově má `load_run_research_state(run_id)` (read-only): z `pipeline_runs` načte stav běhu a jeho důvod (`error_text`), z `research_tasks` rozpad stavů (četnosti podle statusu) a pokrytí povinných domén (required SUCCESS vs. total). `load_prediction_from_db` vrací nově `run_state`, `run_state_reason`, `research_state`, `analysis_label` a `analysis_note`; označení „kompletní analýza“ dostane pouze běh `COMPLETED` se všemi povinnými doménami SUCCESS. `UNRESOLVED`/`FAILED` i `COMPLETED` s nepokrytou povinnou doménou jsou označeny „predikce dokončena s omezeným researchem“ s důvodem; prior-only predikce (stav `INSUFFICIENT_DATA` ze statistiky) má poznámku o prioru. Zdroj predikce zůstává odděleně v `model_version`/`run_id`, kvalita vstupů v `data_basis` (bod 12). Protože API i AI kontext čtou přes `load_prediction_from_db`, API/CLI vrací totožné údaje jako DB. Ověřeno 5 novými testy (`tests/ai/test_prediction_run_state_label.py`: COMPLETED+plné pokrytí = kompletní analýza, UNRESOLVED s důvodem, COMPLETED s chybějící povinnou doménou, prior-only bez stavu běhu, shoda výstupu s přímým čtením z DB) + celá sada tests/ mimo crawler 937 passed (jen pre-existing selhání `test_form_ewma`).
 
 20. [ ] Měřit a zlepšit dostupnost SearXNG/crawleru bez obcházení 403 (P3, typ: vylepšení)
 

@@ -187,6 +187,41 @@ class ContextBuilder:
             row = conn.execute("SELECT id, run_id FROM runs WHERE run_id = ?", (str(match_info["run_id"]),)).fetchone()
         return (int(row[0]), str(row[1])) if row else (None, None)
 
+    def load_run_research_state(self, run_id: str) -> Dict[str, Any]:
+        """TODO bod 19: stav běhu a researchu pro označení predikce (read-only, bez dopčítání)."""
+        if not run_id or not self.db_path:
+            return {}
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                conn.row_factory = sqlite3.Row
+                run = conn.execute(
+                    "SELECT state, error_text FROM pipeline_runs WHERE run_id = ?", (str(run_id),)
+                ).fetchone()
+                tasks = conn.execute(
+                    "SELECT status, required FROM research_tasks WHERE run_id = ?", (str(run_id),)
+                ).fetchall()
+        except Exception as err:
+            logger.warning(f"Failed to load run research state: {err}")
+            return {}
+        by_status: Dict[str, int] = {}
+        required_total = required_success = 0
+        for task in tasks:
+            status = str(task["status"] or "PLANNED").upper()
+            by_status[status] = by_status.get(status, 0) + 1
+            if task["required"]:
+                required_total += 1
+                if status == "SUCCESS":
+                    required_success += 1
+        return {
+            "run_state": str(run["state"]) if run else None,
+            "run_state_reason": str(run["error_text"]) if run and run["error_text"] else None,
+            "tasks_total": len(tasks),
+            "tasks_by_status": by_status,
+            "required_total": required_total,
+            "required_successful": required_success,
+            "required_fulfilled": bool(required_total) and required_success == required_total,
+        }
+
     def load_prediction_from_db(self, match_id: int, match_info: Optional[Dict[str, Any]] = None,
                                 run_db_id: Optional[int] = None, same_run_only: bool = False) -> Dict[str, Any]:
         """Načte uloženou predikci skóre ze statistického modelu (match_predictions).
@@ -238,6 +273,8 @@ class ContextBuilder:
                 tip_outcome = tip_factors.get("tip_outcome")
                 tip_note = ("Tipované skóre odpovídá pravděpodobnějšímu výsledku 1X2; "
                             "nejpravděpodobnější přesné skóre může být jiné.")
+                research_state = self.load_run_research_state(row["run_id"])
+                analysis_label, analysis_note = self._analysis_label(research_state, tip_factors)
                 return {
                     "model_version": row["model_version"],
                     "run_id": row["run_id"],
@@ -263,10 +300,38 @@ class ContextBuilder:
                     "prior_only": factors.get("prior_only") if isinstance(factors, dict) else None,
                     "data_basis": tip_factors.get("data_basis") if isinstance(factors, dict) else None,
                     "uncertainty": tip_factors.get("uncertainty") if isinstance(factors, dict) else None,
+                    "run_state": research_state.get("run_state"),
+                    "run_state_reason": research_state.get("run_state_reason"),
+                    "research_state": research_state or None,
+                    "analysis_label": analysis_label,
+                    "analysis_note": analysis_note,
                 }
         except Exception as err:
             logger.warning(f"Failed to load prediction from DB: {err}")
             return {}
+
+    @staticmethod
+    def _analysis_label(research_state: Dict[str, Any], tip_factors: Dict[str, Any]) -> tuple:
+        """TODO bod 19: „kompletní analýza“ jen při splněných požadavcích běhu; jinak explicitní omezení."""
+        state = research_state.get("run_state")
+        prior_only = bool(tip_factors.get("prior_only"))
+        if state == "COMPLETED" and research_state.get("required_fulfilled", False):
+            return "kompletní analýza", None
+        if state == "COMPLETED":
+            return ("predikce dokončena s omezeným researchem",
+                    "Běh dokončen, ale povinné research domény nebyly plně pokryty.")
+        if state in ("UNRESOLVED", "FAILED"):
+            reason = research_state.get("run_state_reason")
+            note = "Běh skončil " + state + ": výzkumný kontext nebyl úplný."
+            if reason:
+                note += " Důvod: " + str(reason)
+            if prior_only:
+                note += " Statistika vychází pouze z prioru (insufficient data)."
+            return "predikce dokončena s omezeným researchem", note
+        if prior_only:
+            return "predikce dokončena s omezeným researchem", (
+                "Statistika vychází pouze z prioru (insufficient data).")
+        return "predikce bez potvrzeného stavu běhu", None
 
     def load_snapshots_from_db(self, match_id: int, match_info: Optional[Dict[str, Any]] = None,
                                run_db_id: Optional[int] = None) -> List[Dict[str, Any]]:
