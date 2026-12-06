@@ -246,7 +246,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 14, 15
 
-   Poznámka po dokončení: Vyžaduje rozhodnutí, zda projekt vůbec slouží k sázení, a ověřený externí dataset.
+   Poznámka po dokončení: Vyžaduje rozhodnutí, zda projekt vůbec slouží k sázení, a ověřený externí dataset. 6. 12. 2026 rozhodnutí vlastníka: bod se ODLOŽÍ (možnost C) — zatím se neslučuje sázení ani nedodán kurzový dataset, bod zůstává otevřený a neoznačen jako hotový; vrátit se k němu až když vlastník rozhodne o úloze sázení a dodá ověřené historické kurzy včetně časů pořízení.
 
 18. [x] Zpřesnit souhrn běhu podle typů úloh (P3, typ: chyba funkce)
 
