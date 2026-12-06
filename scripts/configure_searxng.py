@@ -19,6 +19,7 @@ TARGET = (
 )
 TEMPLATE = ROOT / "services/searxng/core-config/settings.yml"
 SEARCH_ENGINES = ("yahoo", "duckduckgo", "bing", "mojeek")  # seznam/yep: timeouty/403 z Dockeru, brave: 429 (1. 11. 2026)
+DISABLED_ENGINES = ("yahoo", "duckduckgo")  # trvale selhavaji (100 % na 15 dotazech 6. 12. 2026), viz opravy-todo.md bod 25
 
 
 def main() -> None:
@@ -51,7 +52,7 @@ def main() -> None:
     server["secret_key"] = "managed-by-SEARXNG_SECRET-environment"
 
     # These were each verified against the running local SearXNG instance.
-    config["engines"] = [{"name": name, "disabled": False} for name in SEARCH_ENGINES]
+    config["engines"] = [{"name": name, "disabled": name in DISABLED_ENGINES} for name in SEARCH_ENGINES]
     # Krátké timeouty: jeden mrtvý engine nesmí zdržet celý dotaz.
     config["outgoing"] = {"request_timeout": 6.0, "max_request_timeout": 10.0}
 

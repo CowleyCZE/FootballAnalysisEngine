@@ -19,9 +19,9 @@ server:
   secret_key: managed-by-SEARXNG_SECRET-environment
 engines:
 - name: yahoo
-  disabled: false
+  disabled: true
 - name: duckduckgo
-  disabled: false
+  disabled: true
 - name: bing
   disabled: false
 - name: mojeek
