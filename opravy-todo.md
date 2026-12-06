@@ -344,8 +344,6 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 9
 
-25. [ ]
-
    Poznámka po dokončení: 6. 12. 2026 kódová část hotová a otestovaná. Import historie (scripts/import_history_csv.py) nyní před vložením kontroluje kromě přesné shody (týmy + výkop) i stejný pár týmů ve stejném místním dni (julianday okno jako import_czech_league_dataset/csv_data_sync) a duplicitní řádek sloučí do existujícího zápasu — čas výkopu doplní jen, pokud ho existující záznam nemá; počet sloučení reportuje jako „sloučené duplicity (stejný tým a den)“. Audit historie (app/statistics/history_audit.py) nyní vypisuje match_ids i u přesných duplicitních párů (dříve jen u stejného dne), aby čistka na produkční DB byla reprodukovatelná. Ověřeno 4 novými testy tests/statistics/test_import_history_dedup.py (sloučení stejného dne s doplněním výkopu 17:00 Prague → 16:00 UTC a kickoff_time_known=1, přesné duplicity zůstávají 1 zápas, jiný den se neslučuje, audit reportuje match_ids) — bez opravy selhávají (git stash proof); regrese tests/statistics+audit 196 passed, tests/pipeline+orchestrator 93 passed (jen pre-existing selhání test_form_ewma mimo ignore). Zbývá: vyěřit 4 existující duplicitní páry a 9 více-soutěžních případů na produkční DB (jen se zálohou a výslovným souhlasem vlastníka, přes AI v CLI), poté opakovaný audit a označení bodu za hotový.
 
 25. [ ] Vyhodnotit mix enginů SearXNG podle živých metrik (P3, typ: vylepšení)
