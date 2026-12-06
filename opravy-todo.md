@@ -6,7 +6,7 @@ Priority: P1 kritické | P2 důležité | P3 vylepšení
 
 ## Souhrn
 
-Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, výpočet statistik a predikcí a následný audit důkazů. Běhy 17. a 18. kola uložené v lokální DB skončily `UNRESOLVED` zejména kvůli nulovým profilům týmů; oprava identitního filtru už prošla cílenými testy, ale živý běh zatím ověřen nebyl. Predikční backtest výchozího modelu na 647 zápasech ukázal Brier 0,60073 proti klimatologickému baseline 0,64136; dlouhodobá kalibrace a kvalita vstupních dat zůstávají otevřenými riziky. Oprava identitního filtru prošla živým opakovaným během 6. 12. 2026 (final=90 u domácího profilu, bod 23 uzavřen) a duplicitní páry v historii byly po souhlasu vlastníka vyčištěny z produkční DB (928→920 zápasů, oba typy duplicit 0, bod 24 uzavřen). Otevřená rizika: výpadek enginů SearXNG (bod 25), nekonzistentní pojmenování soutěže „Chance Liga“ vs „Czech First League“ u Slavia (nový bod 26) a odložené vyhodnocení sázení (bod 17).
+Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, výpočet statistik a predikcí a následný audit důkazů. Běhy 17. a 18. kola uložené v lokální DB skončily `UNRESOLVED` zejména kvůli nulovým profilům týmů; oprava identitního filtru už prošla cílenými testy, ale živý běh zatím ověřen nebyl. Predikční backtest výchozího modelu na 647 zápasech ukázal Brier 0,60073 proti klimatologickému baseline 0,64136; dlouhodobá kalibrace a kvalita vstupních dat zůstávají otevřenými riziky. Oprava identitního filtru prošla živým opakovaným během 6. 12. 2026 (final=90 u domácího profilu, bod 23 uzavřen) a duplicitní páry v historii byly po souhlasu vlastníka vyčištěny z produkční DB (928→920 zápasů, oba typy duplicit 0, bod 24 uzavřen). Read-only diagnostika 6. 12. 2026 potvrdila, ž soutěž „Czech First League“ (id 3) již nemá žádné zápasy a žádné sloučení není nutné (bod 26 uzavřen). Otevřená rizika: trvalý výpadek enginů duckduckgo i yahoo (100 % selhání na 15 dotazech) — čeká na rozhodnutí o mixu enginů (bod 25) — a odložené vyhodnocení sázení (bod 17).
 
 ## Body
 
@@ -348,7 +348,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 čištění produkční DB dokončeno AI v CLI se zálohou database/football.db.bak-20261206-172833 (necomitována) a po výslovném souhlasu vlastníka; commit a3c0c27. Ponechány nejstarší záznamy s kickoff_time_known=1 a kompletní match_statistics (705, 714, 712, 4), smazáno 8 duplicitních zápasů (943, 944, 975, 947, 976, 980, 979, 677) a 1 duplicitní řádek match_statistics, přeneseno na ponechaná match_id 11 450 claims, 464 statistical_snapshots, 27 match_context_snapshots, 29 match_predictions, 420 research_tasks. Ověřeno hlavním chatem AI proti reportům: docs/history_audit_report_pre_cleanup.json (totals.matches 928, duplicate_pairs_same_kickoff 4 se match_ids 705/943/944/975, 714/947/976/980, 712/979, 4/677) vs docs/history_audit_report_post_cleanup.json (totals.matches 920, oba typy duplicitních párů 0, orphaned_statistics 0, další metriky 0); souhrn v docs/history_cleanup_2026-12-06.md. Z 9 více-soutěžních případů je 8 legitimních (liga + MOL Cup / evropské poháry) a 1 (team_id=19 Slavia) zahrnuje nekonzistentní pojmenování též ligy — zapsáno jako nový bod 26. Bod uzavřen.
 
-25. [ ] Vyhodnotit mix enginů SearXNG podle živých metrik (P3, typ: vylepšení)
+25. [~] Vyhodnotit mix enginů SearXNG podle živých metrik (P3, typ: vylepšení)
 
    Soubor/funkce: `services/searxng/core-config/settings.yml`; `app/search/searxng_client.py`
 
@@ -360,7 +360,9 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 20
 
-26. [ ] Vyřešit nekonzistentní pojmenování soutěže „Chance Liga“ vs „Czech First League“ (P2, typ: chyba dat)
+   Poznámka: 6. 12. 2026 opakovaná měření dokončena AI v CLI (commit a0c45b3, docs/searxng_availability_repeated_2026-12-06.md): 3 sady × 5 dotazů (celkem 15), preflight searxng.ok=true, konfigurace nezměněna. Chybovost per engine: duckduckgo 15/15 selhání (100 %; CAPTCHA 1×, timeout 5×, Suspended: timeout 9×), yahoo 15/15 selhání (100 %; HTTP error 7×, Suspended: HTTP error 8×); bing (a povolený mojeek) vracely výsledky. Spolu s dřívějším měřením (docs/query_targeting_live_2026-12-06.md) jsou chyby duckduckgo i yahoo opakované a trvalé, nikoli jednorázové — podle kritéria tohoto bodu je nyní změna mixu enginů na místě; rozhodnutí vlastníka (vypnout yahoo+duckduckgo vs. náhrada jinými enginy vs. ponechat), následně ověřit availability_report() před/po.
+
+26. [x] Vyřešit nekonzistentní pojmenování soutěže „Chance Liga“ vs „Czech First League“ (P2, typ: chyba dat)
 
    Soubor/funkce: `app/statistics/history_audit.py`; `database/football.db` (tabulky competitions/matches)
 
@@ -371,3 +373,5 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
    Ověŗení: Po sloučení team_season_multiple_competitions u Slavia pouze legitimní případy; backtest i audit běhí bez nálezu nekonzistentního pojmenování.
 
    Závislosti: 24
+
+   Poznámka po dokončení: 6. 12. 2026 read-only diagnostika produkční DB dokončena AI v CLI (commit 8db5d76, docs/competition_naming_diagnostic_2026-12-06.md): competition_id=3 („Czech First League“) má aktuálně 0 zápasů — její jediný zápas (match_id 677, duplicitní kopie zápasu 4) byl odstraněn při čištění v bodě 24, proto post-cleanup audit u Slavia (team_id=19) správně uvádí jen legitimní soutěě 1,4,6 (rozpor mezi cleanup tabulkou a post auditem vysvětlen). Grep na „Czech First League“ v app/, scripts/, config/: 0 výskytů. Dopad sloučení 3→1: 0 ovlivněných zápasů, žádné přepočty. Závěr: neslučuje se nic; alias soutěží nezpůsobuje žádnou datovou chybu. Volitelné úklony pro vlastníka: prázdný řádek competitions.id=3 může zůstat, nebo odstranit (DELETE FROM competitions WHERE id=3) — jen se zálohou a výslovným souhlasem, úklon není nutný pro správnost. Bod uzavřen.
