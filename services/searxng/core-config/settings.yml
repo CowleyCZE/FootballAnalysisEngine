@@ -22,9 +22,9 @@ outgoing:
   max_request_timeout: 10.0
 engines:
   - name: yahoo
-    disabled: false
+    disabled: true
   - name: duckduckgo
-    disabled: false
+    disabled: true
   - name: bing
     disabled: false
   - name: mojeek
