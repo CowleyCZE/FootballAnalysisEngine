@@ -1,0 +1,149 @@
+{
+  "availability": {
+    "available": true,
+    "n_engines": 3,
+    "enabled_engines": [
+      "bing"
+    ]
+  },
+  "sets": [
+    {
+      "set": 1,
+      "timestamp_utc": "2026-12-06T21:54:47.231710+00:00",
+      "queries": [
+        {
+          "query": "Slavia Praha fotbal",
+          "latency_ms": 148.6,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Sparta Praha Chance Liga tabulka",
+          "latency_ms": 2088.1,
+          "raw": 10,
+          "final": 10,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Viktoria Plzen injury team news",
+          "latency_ms": 1899.4,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Banik Ostrava recent form results",
+          "latency_ms": 2109.1,
+          "raw": 10,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Mladá Boleslav fotbal aktuální zprávy",
+          "latency_ms": 1929.1,
+          "raw": 6,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        }
+      ]
+    },
+    {
+      "set": 2,
+      "timestamp_utc": "2026-12-06T21:54:57.388211+00:00",
+      "queries": [
+        {
+          "query": "Slavia Praha fotbal",
+          "latency_ms": 201.2,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Sparta Praha Chance Liga tabulka",
+          "latency_ms": 2001.0,
+          "raw": 10,
+          "final": 10,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Viktoria Plzen injury team news",
+          "latency_ms": 1945.7,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Banik Ostrava recent form results",
+          "latency_ms": 1991.3,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Mladá Boleslav fotbal aktuální zprávy",
+          "latency_ms": 2015.9,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        }
+      ]
+    },
+    {
+      "set": 3,
+      "timestamp_utc": "2026-12-06T21:55:07.538999+00:00",
+      "queries": [
+        {
+          "query": "Slavia Praha fotbal",
+          "latency_ms": 175.6,
+          "raw": 10,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Sparta Praha Chance Liga tabulka",
+          "latency_ms": 2009.1,
+          "raw": 10,
+          "final": 10,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Viktoria Plzen injury team news",
+          "latency_ms": 1982.6,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Banik Ostrava recent form results",
+          "latency_ms": 1983.8,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        },
+        {
+          "query": "Mladá Boleslav fotbal aktuální zprávy",
+          "latency_ms": 1997.8,
+          "raw": 0,
+          "final": 0,
+          "unresponsive": [],
+          "errors": []
+        }
+      ]
+    }
+  ]
+}

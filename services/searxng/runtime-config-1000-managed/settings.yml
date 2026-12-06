@@ -4,7 +4,7 @@ use_default_settings:
     - yahoo
     - duckduckgo
     - bing
-    - mojeek
+    - wikipedia
 general:
   instance_name: Football Analysis Engine Search
 search:
@@ -24,7 +24,7 @@ engines:
   disabled: true
 - name: bing
   disabled: false
-- name: mojeek
+- name: wikipedia
   disabled: false
 outgoing:
   request_timeout: 6.0

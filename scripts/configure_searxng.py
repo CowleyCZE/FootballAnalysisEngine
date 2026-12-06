@@ -18,7 +18,7 @@ TARGET = (
     else ROOT / f"services/searxng/runtime-config-{os.getuid()}/settings.yml"
 )
 TEMPLATE = ROOT / "services/searxng/core-config/settings.yml"
-SEARCH_ENGINES = ("yahoo", "duckduckgo", "bing", "mojeek")  # seznam/yep: timeouty/403 z Dockeru, brave: 429 (1. 11. 2026)
+SEARCH_ENGINES = ("yahoo", "duckduckgo", "bing", "wikipedia")  # mojeek/startpage: nejsou v obrazu SearXNG; seznam/yep: timeouty/403, brave: 429
 DISABLED_ENGINES = ("yahoo", "duckduckgo")  # trvale selhavaji (100 % na 15 dotazech 6. 12. 2026), viz opravy-todo.md bod 25
 
 

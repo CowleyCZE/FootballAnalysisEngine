@@ -376,7 +376,9 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 read-only diagnostika produkční DB dokončena AI v CLI (commit 8db5d76, docs/competition_naming_diagnostic_2026-12-06.md): competition_id=3 („Czech First League“) má aktuálně 0 zápasů — její jediný zápas (match_id 677, duplicitní kopie zápasu 4) byl odstraněn při čištění v bodě 24, proto post-cleanup audit u Slavia (team_id=19) správně uvádí jen legitimní soutěě 1,4,6 (rozpor mezi cleanup tabulkou a post auditem vysvětlen). Grep na „Czech First League“ v app/, scripts/, config/: 0 výskytů. Dopad sloučení 3→1: 0 ovlivněných zápasů, žádné přepočty. Závěr: neslučuje se nic; alias soutěží nezpůsobuje žádnou datovou chybu. Volitelné úklony pro vlastníka: prázdný řádek competitions.id=3 může zůstat, nebo odstranit (DELETE FROM competitions WHERE id=3) — jen se zálohou a výslovným souhlasem, úklon není nutný pro správnost. Bod uzavřen.
 
-27. [ ] Zajistit alespoň dva funkční enginy SearXNG (P3, typ: vylepšení)
+27. [x] Zajistit alespoň dva funkční enginy SearXNG (P3, typ: vylepšení)
+
+   Poznámka po dokončení: 6. 12. 2026 dokončeno AI v CLI (docs/searxng_second_engine_2026-12-06.md): `mojeek` i `startpage` nejsou v běžícím obrazu `searxng/searxng:latest` přítomny (`/config` vrací jen `bing, duckduckgo, yahoo`). Živým testem prošel `wikipedia` (0/15 chyb, 0 %, latence 150–2345 ms), přidán do `SEARCH_ENGINES` v `scripts/configure_searxng.py` místo `mojeek`. Po regeneraci obou runtime konfigurací a recreate `searxng-core` je `enabled_engines = ["bing", "wikipedia"]` (`n_engines = 4`, 0 % chyb). Bod uzavřen.
 
    Soubor/funkce: `scripts/configure_searxng.py` (SEARCH_ENGINES/DISABLED_ENGINES); `services/searxng/core-config/settings.yml`
 

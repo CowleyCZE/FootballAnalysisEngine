@@ -2,10 +2,9 @@ use_default_settings:
   engines:
     keep_only:
     - yahoo
-    - bing
     - duckduckgo
-    - brave
-    - mojeek
+    - bing
+    - wikipedia
 general:
   instance_name: Football Analysis Engine Search
 search:
@@ -24,11 +23,9 @@ outgoing:
 engines:
 - name: yahoo
   disabled: true
-- name: bing
-  disabled: false
 - name: duckduckgo
   disabled: true
-- name: brave
+- name: bing
   disabled: false
-- name: mojeek
+- name: wikipedia
   disabled: false
