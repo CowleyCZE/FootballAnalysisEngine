@@ -164,7 +164,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 dokončeno. Nová funkce `backtest.validate_xg_weight()` (CLI `python -m app.statistics.backtest --validate-xg-weight`) porovná na totožných časově oddělených vstupech varianty `goals_only` (XG_WEIGHT=0), `current_blend` (0,35), `xg_heavy` (0,50) a `xg_only` (1,0). Váha se vybere vždy jen podle validační části (Brier, při shodě blíže výchozí hodnotě); závěrečný test (30 %) se reportuje jen informativně a je označen `test_untouched: True`. Report obsahuje pro každou variantu Brier, log loss, kalibrační křivku na validaci a velikost vzorku pro vývoj/validaci/test. Doporučení změny váhy vyžaduje ≥ 30 zápasů v validaci a Brier zisk ≥ 0,001 oproti `current_blend`. Horní laditelná mez `XG_WEIGHT` rozšířena z 0,70 na 1,0, aby byla varianta „pouze xG“ dosažitelná. Ověřeno 7 novými testy (`tests/statistics/test_xg_weight_validation.py`: výběr podle validace i když test preferuje jinou variantu, malý zisk/small vzorek → bez doporučení, Brier/log loss/kalibrace/n pro každou variantu, meze parametru, reálný smoke běh přes `ExactScorePredictor.predict`) + regrese tests/statistics 150 passed (jen pre-existing selhání `test_form_ewma`). Reálné vyhodnocení na produkční DB spustí uživatel: `python -m app.statistics.backtest --validate-xg-weight`.
 
-12. [ ] Zobrazit vzorek a nejistotu predikce (P2, typ: chybějící funkce)
+12. [x] Zobrazit vzorek a nejistotu predikce (P2, typ: chybějící funkce)
 
    Soubor/funkce: `app/statistics/score_predictor.py:ExactScorePredictor.predict`; `app/statistics/engine.py`; API/UI výsledku
 
@@ -176,7 +176,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 9, 10, 15
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno. `ExactScorePredictor.predict` vrací nově bloky `data_basis` (vzorek: počet zápasů domácí/hosté, minimum, období from/to jen z relevantních zápasů týmů, úroveň none/small/limited/adequate; xG coverage: počet zápasů s xG pro oba týmy, importované xG, dostatečnost pro blend; chybějící metriky: xg_history, opponent_ratings, head_to_head, venue_split, league_stats; prior-only; confidence low/medium/high) a `uncertainty` (pravděpodobnost tipovaného skóre, rozdíl nejlepší a druhé nejlepší 1X2 pravděpodobnosti, 80% interval gólů obou týmů z marginálních rozdělení, poznámka u nízkého vzorku explicitně říkající, že tip není sebejistý bodový odhad). Oba bloky jsou i ve `factors`, takže se ukládají do `match_predictions.factors_json`; cutoff se k predikci ukládá samostatně jako `data_cutoff_at` a `load_prediction_from_db` ho již vracela, nově vrací i `data_basis` a `uncertainty` — API/CLI i uložená predikce tak uvádějí stejné faktory. Ověřeno 6 novými testy (`tests/statistics/test_prediction_data_basis.py`: nulový vzorek = prior-only/low s obdobím None, malý vzorek bez xG, plný vzorek = adequate/high s prázdnými missing_metrics, interval obsahuje očekávané góly, persist factors, načtení z DB přes `factors_json`) + celá sada tests/ mimo crawler 932 passed (jen pre-existing selhání `test_form_ewma`).
 
 13. [x] Oddělit tipované skóre od nejpravděpodobnějšího skóre (P2, typ: chyba funkce)
 

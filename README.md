@@ -64,7 +64,7 @@ Execute unit, integration, recovery, and E2E tests:
 python -m pytest
 ```
 
-Aktuální stav (6. 12. 2026): **926 passed, 1 failed** – známé selhání `test_ewma_weights_recent_matches_higher`; crawler testy navíc vyžadují balíček `tqdm` (~40 s).
+Aktuální stav (6. 12. 2026): **932 passed, 1 failed** – známé selhání `test_ewma_weights_recent_matches_higher`; crawler testy navíc vyžadují balíček `tqdm` (~40 s).
 
 ## Exact-score prediction
 
@@ -175,3 +175,12 @@ made with tuned parameters carry `model_version` suffixed with `+tuned`; when
 and the prediction factors state `probability_calibration: platt`. Set
 `FAE_TUNED_PARAMS=0` to use the built-in defaults. Re-run the backtest after
 every ~50 new finished matches.
+
+Every prediction also reports its data basis: match sample (per team, period
+covered, level none/small/limited/adequate), xG coverage, missing metrics
+(`xg_history`, `opponent_ratings`, `head_to_head`, `venue_split`,
+`league_stats`), a `prior_only` flag and a confidence level. The `uncertainty`
+block adds the tip score probability, the 1X2 margin and an 80% goal interval
+per team; a low sample explicitly states the tip is not a confident point
+estimate. The same factors are stored in `factors_json` and returned by the
+API prediction endpoint (together with `data_cutoff_at`).

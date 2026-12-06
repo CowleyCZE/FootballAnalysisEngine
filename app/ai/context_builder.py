@@ -261,6 +261,8 @@ class ContextBuilder:
                     },
                     "top_scores": top_scores,
                     "prior_only": factors.get("prior_only") if isinstance(factors, dict) else None,
+                    "data_basis": tip_factors.get("data_basis") if isinstance(factors, dict) else None,
+                    "uncertainty": tip_factors.get("uncertainty") if isinstance(factors, dict) else None,
                 }
         except Exception as err:
             logger.warning(f"Failed to load prediction from DB: {err}")

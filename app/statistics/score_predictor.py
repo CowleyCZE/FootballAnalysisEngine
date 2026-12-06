@@ -10,7 +10,7 @@ Model: independent Poisson goals with a Dixon-Coles low-score correction.
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from app.statistics.calibration import PlattCalibrator
 from app.statistics.form import FormEngine
@@ -172,6 +172,22 @@ class ExactScorePredictor:
             return max(low, min(high, value)) if math.isfinite(value) else default
         except (TypeError, ValueError):
             return default
+
+    @staticmethod
+    def _central_interval(probs: Sequence[float], coverage: float = 0.8) -> List[int]:
+        """Nejuží interval kolem modu s kumulativní hmotností alespoň `coverage`."""
+        lo = hi = max(range(len(probs)), key=lambda i: probs[i])
+        total = probs[lo]
+        while total < coverage and (lo > 0 or hi < len(probs) - 1):
+            left = probs[lo - 1] if lo > 0 else -1.0
+            right = probs[hi + 1] if hi < len(probs) - 1 else -1.0
+            if right >= left:
+                hi += 1
+                total += probs[hi]
+            else:
+                lo -= 1
+                total += probs[lo]
+        return [lo, hi]
 
     @staticmethod
     def _chronological(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -485,6 +501,79 @@ class ExactScorePredictor:
         factors["predicted_score_probability"] = round(grid[best], 8)
         factors["modal_score_probability"] = round(grid[modal], 8)
         factors["probability_calibration"] = "platt" if calibrator is not None else "none"
+
+        # TODO bod 12: vzorek, pokrytí xG, chybějící metriky, prior-only a měřitelná nejistota.
+        min_matches = min(home_n, away_n)
+        relevant_rows = [
+            r for r in rows
+            if home_team_id in (int(r.get("home_team_id", -1)), int(r.get("away_team_id", -1)))
+            or away_team_id in (int(r.get("home_team_id", -1)), int(r.get("away_team_id", -1)))
+        ]
+        times = sorted(str(r.get("scheduled_at") or "") for r in relevant_rows if r.get("scheduled_at"))
+        if prior_only or min_matches == 0:
+            sample_level = "none"
+        elif min_matches < 5:
+            sample_level = "small"
+        elif min_matches < 10:
+            sample_level = "limited"
+        else:
+            sample_level = "adequate"
+        missing_metrics = []
+        if min(history_xg_counts["home"], history_xg_counts["away"]) == 0:
+            missing_metrics.append("xg_history")
+        if not ratings:
+            missing_metrics.append("opponent_ratings")
+        if not factors.get("h2h_matches"):
+            missing_metrics.append("head_to_head")
+        if not (home_split and away_split):
+            missing_metrics.append("venue_split")
+        if league_source == "default":
+            missing_metrics.append("league_stats")
+        if prior_only or min_matches < 3:
+            confidence = "low"
+        elif sample_level != "adequate" or missing_metrics:
+            confidence = "medium"
+        else:
+            confidence = "high"
+        data_basis: Dict[str, Any] = {
+            "sample": {
+                "home_matches": home_n, "away_matches": away_n, "min_matches": min_matches,
+                "period_from": times[0] if times else None,
+                "period_to": times[-1] if times else None,
+                "level": sample_level,
+            },
+            "xg_coverage": {
+                "home_matches_with_xg": history_xg_counts["home"],
+                "away_matches_with_xg": history_xg_counts["away"],
+                "imported_xg_used": bool(xg_used),
+                "sufficient_for_blend": min(history_xg_counts["home"], history_xg_counts["away"]) > 0,
+            },
+            "missing_metrics": missing_metrics,
+            "prior_only": prior_only,
+            "confidence": confidence,
+        }
+        marginal_home = [sum(p for (h, _a), p in grid.items() if h == g) for g in range(cls.MAX_GOALS + 1)]
+        marginal_away = [sum(p for (_h, a), p in grid.items() if a == g) for g in range(cls.MAX_GOALS + 1)]
+        interval_home = cls._central_interval(marginal_home)
+        interval_away = cls._central_interval(marginal_away)
+        sorted_probs = sorted((p_home, p_draw, p_away), reverse=True)
+        if confidence == "low":
+            uncertainty_note = (
+                "Nízký vzorek: predikce vychází převážně z přioru, ne z reálných zápasů týmů; "
+                "tip skóre není sebejistý bodový odhad."
+            )
+        elif confidence == "medium":
+            uncertainty_note = "Střední vzorek nebo chybějící metriky: interpretujte tip s rezervou."
+        else:
+            uncertainty_note = None
+        uncertainty: Dict[str, Any] = {
+            "top_score_probability": round(grid[best], 8),
+            "outcome_probability_margin": round(sorted_probs[0] - sorted_probs[1], 6),
+            "goals_interval_80": {"home": interval_home, "away": interval_away},
+            "note": uncertainty_note,
+        }
+        factors["data_basis"] = data_basis
+        factors["uncertainty"] = uncertainty
         return {
             "model_version": cls.MODEL_VERSION + ("+tuned" if tuned else ""),
             "expected_home_goals": round(lam_home, 3), "expected_away_goals": round(lam_away, 3),
@@ -497,6 +586,8 @@ class ExactScorePredictor:
             "away_win_probability": round(p_away, 6),
             "score_probabilities": {f"{h}-{a}": round(p, 8) for (h, a), p in sorted(grid.items(), key=lambda item: item[1], reverse=True)[:10]},
             "sample_size": home_n + away_n,
+            "data_basis": data_basis,
+            "uncertainty": uncertainty,
             "factors": factors,
         }
 
