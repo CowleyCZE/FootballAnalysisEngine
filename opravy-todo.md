@@ -38,7 +38,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 dokončeno. `ResearchEngine` nyní agreguje za všechny dotazy strukturované počty (raw, unikátní URL, sportovní/cutoff/identity filtr, počet dotazů s diagnostikou), počítá neúspěšné dotazy i stažení (403/timeout se vzorkem URL a chyby) a staví slovník `diagnostics` (search/sources/claims), který putuje do `ResearchResult`, `to_dict()` i výsledku RESEARCH jobu v `research_worker.py`. `ResearchMetrics` rozšířeno o raw/unique/cutoff/identity/queries_failed/crawl_failed; `to_dict` navíc opravil počet `valid_claims` (dříve vždy 0 kvůli porovnání enumu s řetězcem). U vyřazení zůstávají konkrétní důvody a omezený vzorek (max 10 důvodů, 3 vzorky). Ověřeno 7 novými testy (`tests/research/test_result_diagnostics.py`: úspěch, 403, prázdné hledání, prázdná extrakce, legacy adapter) a regresně 302 testy research/workers/pipeline; živý SearXNG běh nebyl spuštěn.
 
-3. [ ] Zjistit příčinu `NO_RESULT` u běhů 17. a 18. kola (P1, typ: chyba funkce)
+3. [x] Zjistit příčinu `NO_RESULT` u běhů 17. a 18. kola (P1, typ: chyba funkce)
 
    Soubor/funkce: `database/football.db` tabulky `research_tasks` a `jobs`; `logs/worker_kolo17.log`; `logs/worker_kolo18.log`
 
@@ -50,7 +50,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 2
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno (read-only diagnostika bez zásahu do kódu a DB; viz [docs/research_no_result_r17_r18.md](docs/research_no_result_r17_r18.md)). Analyzováno všech 15 běhů (`pipeline_runs` 38–52): všechny skončily `UNRESOLVED` v 3. cyklu na chybějících doménách `TEAM_PROFILE_HOME`/`TEAM_PROFILE_AWAY` (`coverage 0.6 < 0.8`). Rozpad příčin: 8 běhů čistě **(b) identita/relevanční filtr** (SearXNG vracel cizí weby na prefixy `FC`/`SK`/`FK`/`AC`, filtr vyřadil 10/10 výsledků), 4 běhy čistě **(a) výpadek SearXNG** (`duckduckgo` CAPTCHA/access denied/timeout, `yahoo` HTTP error → 0 raw výsledků), 3 běhy smíšeně **(a)+(b)**; u 15/15 běhů přispěla **(d) dlouhá anglická šablona dotazu** (`max_queries: 8` se 7 anglickými dotazy) a sekundárně **(e) crawler** (403/timeout na šumových URL). Osmý zápas 17. kola (`#737` FK Pardubice – Slavia Praha) měl výkop `2026-12-04T16:00:00Z` před startem dávky `2026-12-05T02:36:11Z`, proto nebyl zařazen (0 běhů, 0 jobů, 0 tasků).
 
 4. [x] Opravit identitu týmů v jednoteamovém vyhledávání (P1, typ: chyba logiky)
 
