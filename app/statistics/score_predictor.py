@@ -42,7 +42,7 @@ class ExactScorePredictor:
         "DRAW_INFLATION": (0.85, 1.35),
         "PRIOR_WEIGHT": (0.5, 4.0),
         "FORM_DECAY": (0.02, 0.40),
-        "XG_WEIGHT": (0.0, 0.70),
+        "XG_WEIGHT": (0.0, 1.0),
         "HOME_ADV_SPLIT": (0.95, 1.15),
         "HOME_ADV_NO_SPLIT": (1.00, 1.20),
         "RATING_SHRINK": (1.0, 15.0),

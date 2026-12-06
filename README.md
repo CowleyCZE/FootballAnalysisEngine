@@ -64,7 +64,7 @@ Execute unit, integration, recovery, and E2E tests:
 python -m pytest
 ```
 
-Aktuální stav (5. 12. 2026): **906 passed, 1 failed** – známé selhání `test_ewma_weights_recent_matches_higher`; crawler testy navíc vyžadují balíček `tqdm` (~40 s).
+Aktuální stav (6. 12. 2026): **926 passed, 1 failed** – známé selhání `test_ewma_weights_recent_matches_higher`; crawler testy navíc vyžadují balíček `tqdm` (~40 s).
 
 ## Exact-score prediction
 
@@ -161,6 +161,7 @@ confirms a Brier improvement:
 ```
 python -m app.statistics.backtest --write-config      # backtest + tuning, report in docs/backtest_report.json
 python -m app.statistics.backtest --fit-calibration   # fit the 1X2 Platt calibrator from live out-of-sample predictions
+python -m app.statistics.backtest --validate-xg-weight  # compare goals-only vs blended vs xG-only weight on the validation period (test stays untouched)
 python -m app.statistics.xg_import soubor.csv --source NAZEV --dry-run   # xG import
 python -m app.statistics.xg_audit --db database/football.db            # audit pokrytí, definic a zdrojů xG (read-only, volitelně --cutoff)
 ```

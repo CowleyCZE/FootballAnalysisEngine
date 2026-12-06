@@ -150,7 +150,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: Nový modul app/statistics/xg_audit.py (read-only, cutoff-safe): pokrytí xG podle sezóny, týmu a domácí/venkovní strany, distribuce definic (xg_metric_definition) a zdrojů (source_file v match_xg_observations), detekce sezón s míchanými definicemi (nejsou srovnatelné bez normalizace), pokrytí pokročilých metrik (npxg, gs_adj_xg, xga) s chybějícími hodnotami uváděnými jako chybějící (nikdy jako nula – kód team_features.py žádnou nulu nedoplňuje, ověřeno), podezřelé xG přesně 0, duplicitní pozorování stejné fixture z více zdrojů a překryv s match_statistics. CLI: python -m app.statistics.xg_audit --db database/football.db [--cutoff ROK-MM-DD] [--competition], report do docs/xg_audit_report.json; příkaz přidán do README. Ověřeno: 9 nových testů (tests/statistics/test_xg_audit.py – pokrytí, definice, chybějící hodnoty, nula, duplicity, overlap, cutoff, soutěž, chybějící DB/tabulky, CLI); sada tests/ mimo crawler 915 passed (jen pre-existing selhání test_form_ewma). Na produkční DB se audit spustí uživatelem stejným příkazem.
 
-11. [ ] Validovat váhu míchání gólů a xG (P2, typ: chyba logiky)
+11. [x] Validovat váhu míchání gólů a xG (P2, typ: chyba logiky)
 
    Soubor/funkce: `app/statistics/score_predictor.py:ExactScorePredictor._team_value`; `app/statistics/backtest.py`
 
@@ -162,7 +162,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 9, 10, 14
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: 6. 12. 2026 dokončeno. Nová funkce `backtest.validate_xg_weight()` (CLI `python -m app.statistics.backtest --validate-xg-weight`) porovná na totožných časově oddělených vstupech varianty `goals_only` (XG_WEIGHT=0), `current_blend` (0,35), `xg_heavy` (0,50) a `xg_only` (1,0). Váha se vybere vždy jen podle validační části (Brier, při shodě blíže výchozí hodnotě); závěrečný test (30 %) se reportuje jen informativně a je označen `test_untouched: True`. Report obsahuje pro každou variantu Brier, log loss, kalibrační křivku na validaci a velikost vzorku pro vývoj/validaci/test. Doporučení změny váhy vyžaduje ≥ 30 zápasů v validaci a Brier zisk ≥ 0,001 oproti `current_blend`. Horní laditelná mez `XG_WEIGHT` rozšířena z 0,70 na 1,0, aby byla varianta „pouze xG“ dosažitelná. Ověřeno 7 novými testy (`tests/statistics/test_xg_weight_validation.py`: výběr podle validace i když test preferuje jinou variantu, malý zisk/small vzorek → bez doporučení, Brier/log loss/kalibrace/n pro každou variantu, meze parametru, reálný smoke běh přes `ExactScorePredictor.predict`) + regrese tests/statistics 150 passed (jen pre-existing selhání `test_form_ewma`). Reálné vyhodnocení na produkční DB spustí uživatel: `python -m app.statistics.backtest --validate-xg-weight`.
 
 12. [ ] Zobrazit vzorek a nejistotu predikce (P2, typ: chybějící funkce)
 

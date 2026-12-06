@@ -462,6 +462,87 @@ def tune(inputs: Sequence[Mapping[str, Any]], grid: Optional[Mapping[str, Sequen
     return result
 
 
+# --- Validace v\u00e1hy m\u00edch\u00e1n\u00ed g\u00f3l\u016f a xG (TODO 11) ---------------------------------------------------
+
+def default_xg_weight_variants() -> Dict[str, float]:
+    """Varianty v\u00e1hy xG: pouze g\u00f3ly, sou\u010dasn\u00fd blend, t\u011b\u017e\u00ed blend a pouze xG."""
+    current = float(ExactScorePredictor._DEFAULT_PARAMS["XG_WEIGHT"])
+    return {
+        "goals_only": 0.0,
+        "current_blend": current,
+        "xg_heavy": round(min(1.0, current + 0.15), 4),
+        "xg_only": 1.0,
+    }
+
+
+def validate_xg_weight(inputs: Sequence[Mapping[str, Any]], candidates: Optional[Mapping[str, float]] = None,
+                       dev_fraction: float = TRAIN_FRACTION,
+                       valid_fraction: float = VALID_FRACTION) -> Dict[str, Any]:
+    """Porovn\u00e1 varianty v\u00e1hy xG na stejn\u00fdch \u010dasov\u011b odd\u011blen\u00fdch z\u00e1pasech.
+
+    V\u00e1ha se vybere jen podle valida\u010dn\u00ed \u010d\u00e1sti; z\u00e1v\u011bre\u010dn\u00fd test se reportuje
+    informativn\u011b a nikdy neovlivn\u00ed v\u00fdb\u011br (test_untouched).
+    """
+    weights = dict(candidates if candidates is not None else default_xg_weight_variants())
+    current = float(ExactScorePredictor._DEFAULT_PARAMS["XG_WEIGHT"])
+    ordered = sorted(inputs, key=lambda i: (str(i.get("scheduled_at") or ""), int(i["match_id"])))
+    dev, valid, test = time_split(ordered, dev_fraction, valid_fraction)
+
+    variants: Dict[str, Any] = {}
+    for name, weight in weights.items():
+        params = {"XG_WEIGHT": float(weight)}
+        scored = {
+            "dev": _score_inputs(dev, params),
+            "valid": _score_inputs(valid, params),
+            "test": _score_inputs(test, params),
+        }
+        variants[name] = {
+            "xg_weight": float(weight),
+            "dev": summarize(scored["dev"]),
+            "valid": summarize(scored["valid"]),
+            "test": summarize(scored["test"]),
+            "calibration_valid": calibration_curve(scored["valid"]),
+        }
+
+    def selection_key(name: str) -> tuple:
+        summary = variants[name]["valid"]
+        brier = summary.get("brier", float("inf")) if summary.get("n", 0) else float("inf")
+        return (round(brier, 6), abs(weights[name] - current))
+
+    selected = min(variants, key=selection_key)
+    selected_weight = float(weights[selected])
+    n_valid = variants[selected]["valid"].get("n", 0)
+    current_brier = variants["current_blend"]["valid"].get("brier")
+    best_brier = variants[selected]["valid"].get("brier")
+    gain = round(current_brier - best_brier, 5) if current_brier is not None and best_brier is not None else None
+    recommended = bool(
+        selected != "current_blend" and n_valid >= MIN_HOLDOUT
+        and gain is not None and gain >= MIN_IMPROVEMENT
+    )
+    result: Dict[str, Any] = {
+        "n_dev": len(dev), "n_valid": len(valid), "n_holdout": len(test), "n_total": len(ordered),
+        "periods": {"dev": _period(dev), "valid": _period(valid), "test": _period(test)},
+        "split_fractions": {"dev": dev_fraction, "valid": valid_fraction},
+        "current_xg_weight": current,
+        "variants": variants,
+        "selected": selected,
+        "selected_xg_weight": selected_weight,
+        "valid_brier_gain_vs_current": gain,
+        "recommended": recommended,
+        "test_untouched": True,
+    }
+    if not variants[selected]["valid"].get("n", 0):
+        result["note"] = "Valida\u010dn\u00ed \u010d\u00e1st je pr\u00e1zdn\u00e1 \u2013 v\u00e1hu nelze vyhodnotit."
+    elif recommended:
+        result["note"] = (
+            f"Na valida\u010dn\u00ed \u010d\u00e1sti nejlep\u0161\u00ed {selected} (XG_WEIGHT={selected_weight}); "
+            f"nav\u017eeinu zm\u011bny v\u00fdchoz\u00ed hodnoty potvrd\u00ed dal\u0161\u00ed lad\u011bn\u00ed."
+        )
+    else:
+        result["note"] = "Sou\u010dasn\u00e1 v\u00e1ha z\u016fst\u00e1v\u00e1: valida\u010dn\u00ed data neprokazuj\u00ed dostate\u010dn\u00e9 zlep\u0161en\u00ed."
+    return result
+
+
 def write_config(path: str, tuning: Mapping[str, Any], competition: Optional[str]) -> bool:
     """Zapíše config/model_params.yaml jen při potvrzeném zlepšení na validační části."""
     if not tuning.get("recommended") or not tuning.get("best_params"):
@@ -525,6 +606,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--write-config", action="store_true", help="Zapsat config/model_params.yaml (jen při zlepšení)")
     parser.add_argument("--report", default="docs/backtest_report.json")
     parser.add_argument("--config-path", default="config/model_params.yaml")
+    parser.add_argument("--validate-xg-weight", action="store_true",
+                        help="Porovnat v\u00e1hu g\u00f3ly/xG (pouze g\u00f3ly, blend, pouze xG) na valida\u010dn\u00ed \u010d\u00e1sti; test z\u016fst\u00e1v\u00e1 nedot\u010den\u00fd")
     parser.add_argument("--fit-calibration", action="store_true",
                         help="Fitovat Platt kalibr\u00e1tor z \u017eiv\u00fdch out-of-sample predikc\u00ed (config jen p\u0159i potvrzen\u00e9m p\u0159\u00ednosu)")
     parser.add_argument("--calibration-path", default="config/calibration_params.json")
@@ -561,6 +644,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         state = "zaps\u00e1n" if fit.get("confirmed") else "nezaps\u00e1n"
         print(f"  Kalibrace: fit {fit.get('n_fit', 0)} / validace {fit.get('n_valid', 0)}, "
               f"config {state} {fit.get('note', '')}")
+    if args.validate_xg_weight:
+        xgval = validate_xg_weight(inputs)
+        report["xg_weight_validation"] = xgval
+        print(f"  Validace v\u00e1hy xG: vybr\u00e1no {xgval['selected']} (XG_WEIGHT={xgval['selected_xg_weight']}), "
+              f"doporu\u010deno: {xgval['recommended']} {xgval.get('note', '')}")
+        for name, data in xgval["variants"].items():
+            valid = data["valid"]
+            print(f"    {name} (w={data['xg_weight']}): validace n={valid.get('n', 0)}, "
+                  f"Brier {valid.get('brier')}, log loss {valid.get('log_loss')}")
     wf = report["walk_forward"]
     if wf.get("n_test"):
         period = wf["periods"]["test"]
