@@ -118,16 +118,20 @@ class SearchEngine:
 
             # A single-team research query is intentionally less strict: an
             # article about Slavia does not need to mention the opponent. H2H
-            # queries still use the strict two-team threshold.
+            # queries still use the strict two-team threshold. The threshold
+            # must align with the non-exact match credit (0.25): with 0.30 any
+            # token-level match (e.g. the club's own domain without the full
+            # name in the snippet) was auto-rejected and the fallback never
+            # reached the mention guard (live run 2026-12-06, match #741).
             effective_identity_threshold = min_identity_confidence
             if (home_team or away_team) and not (home_team and away_team):
-                effective_identity_threshold = min(0.30, min_identity_confidence)
+                effective_identity_threshold = min(0.25, min_identity_confidence)
             # Research planner profile tasks pass the subject as `team`, not
             # `home_team`/`away_team`. Apply the single-entity threshold to
             # those calls too; previously the confidence threshold was skipped
             # and a separate literal mention check mishandled aliases/diacritics.
             if team and not (home_team or away_team):
-                effective_identity_threshold = min(0.30, min_identity_confidence)
+                effective_identity_threshold = min(0.25, min_identity_confidence)
             if (home_team or away_team or team) and effective_identity_threshold > 0 and confidence < effective_identity_threshold:
                 dropped_samples.append(f"{(result.title or '')[:60]} <{result.url[:80]}>")
                 continue

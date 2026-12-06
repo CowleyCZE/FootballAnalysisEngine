@@ -55,3 +55,43 @@ def test_profile_query_still_rejects_unrelated_city_only_result():
         "content": "Zprávy z města.",
     }]
     assert _run(results, "Sparta Praha") == []
+
+def _run_ha(results, home, away):
+    engine = SearchEngine(client=_FakeClient(results))
+    return asyncio.run(engine.search(QuerySpec(query="q"), home_team=home, away_team=away))
+
+
+def test_official_club_page_with_token_level_mention_passes_profile_query():
+    # TODO 23: stranka na oficialni domene klubu bez celeho nazvu ve snippetu
+    # (shoda jen na token "sparta" z URL) nesmi byt identitnim prahem vyhozena;
+    # drive 0.25 kredit < 0.30 prah => final = 0 i pro oficialni zdroje.
+    results = [{
+        "url": "https://sparta.cz/cs/zapasy/1-muzi-a/tabulka",
+        "title": "Tabulka \u2014 A t\u00fdm",
+        "content": "Fotbalov\u00fd klub: v\u00fdsledky, tabulka a soupiska A t\u00fdu.",
+    }]
+    found = _run(results, "AC Sparta Praha")
+    assert len(found) == 1
+    assert found[0].url == "https://sparta.cz/cs/zapasy/1-muzi-a/tabulka"
+
+
+def test_league_table_page_without_team_mention_still_rejected():
+    # Ligova stranka bez zminky o tymu zustava odmitnuta: zmena
+    # prahu nesnizuje pozadavek zmeny tymu v title/content/url.
+    results = [{
+        "url": "https://www.chanceliga.cz/tabulka",
+        "title": "Tabulka \u2014 Chance Liga",
+        "content": "Kompletn\u00ed tabulka fotbalov\u00e9 ligy.",
+    }]
+    assert _run(results, "AC Sparta Praha") == []
+
+
+def test_h2h_call_still_rejects_single_team_page():
+    # H2H s obema tymy je zamerne striktni: jednotymova stranka
+    # (bez zminky o souperi) dostava confidence 0 a odmita se.
+    results = [{
+        "url": "https://sparta.cz/cs/zapasy/1-muzi-a/tabulka",
+        "title": "Tabulka \u2014 A t\u00fdm",
+        "content": "Fotbalov\u00fd klub: v\u00fdsledky a soupiska.",
+    }]
+    assert _run_ha(results, "AC Sparta Praha", "FK Mlada Boleslav") == []
