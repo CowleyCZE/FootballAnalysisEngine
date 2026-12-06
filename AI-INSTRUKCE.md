@@ -5,7 +5,7 @@
 - Název: Football Analysis Engine.
 - Účel: evidence-first systém pro fotbalový research, statistiky a přesné skóre/1X2 predikce, AI syntézu ověřených claimů a audit výsledku. Orchestrace a worker queue používají SQLite; live research používá lokální SearXNG a AI syntéza může používat lokální Ollama.
 - Kořen: `/home/cowley/FootballAnalysisEngine`.
-- Git: větev `main`; aktuálně nakonfigurovaný remote `origin` je `https://github.com/CowleyCZE/FootballAnalysisEngine.git`. V zadání se objevila nejednoznačná popiska „hodiny“, ale cílová URL i lokální remote patří repozitáři FootballAnalysisEngine.
+- Git: hlavní větev `main`, do které se provádí všechny zápisy (commit + push, bez samostatných větví a pull requestů); aktuálně nakonfigurovaný remote `origin` je `https://github.com/CowleyCZE/FootballAnalysisEngine.git`. V zadání se objevila nejednoznačná popiska „hodiny“, ale cílová URL i lokální remote patří repozitáři FootballAnalysisEngine.
 - Technologie: Python 3.12.3 v aktuálním virtuálním prostředí; FastAPI, Uvicorn, Pydantic, HTTPX, Requests, Playwright, BeautifulSoup, PyYAML, Pandas, SQLite a pytest. `requirements.txt` uvádí minimální verze pro část balíčků, ne zamykací soubor. Aktuální verze nainstalovaných balíčků se mohou lišit; ověř je v `.venv`.
 - Struktura:
   - `app/api/` – FastAPI server a API vstupní bod `app.main:app`.
@@ -43,6 +43,7 @@ Spouštěj z kořene `/home/cowley/FootballAnalysisEngine`.
 
 - Čti vždy aktuální soubory z disku. Neber starší chat, paměť ani zaškrtnutý bod jako důkaz, že kód stále odpovídá.
 - Pracuj autonomně a šetři komunikaci. Komunikuj a zapisuj poznámky česky.
+- Zápisy publikuj přímo do hlavní větve `main`: commit a `git push origin main`. Nevytvářej samostatné pracovní větve ani pull requesty; před pushem zkontroluj `git status` a `git log --oneline -5`. Pokud push do `main` odmítne ochrana větve, vypiš chybu a požádej uživatele o nastavení (Settings > Branches), nesiluj push.
 - Před změnou prohlédni `git status`; zachovej uživatelovy lokální i nesledované soubory. Nemazat ani nepřepisovat data, DB, konfiguraci nebo dokumentaci mimo rozsah příslušného bodu.
 - Dodrž striktní cutoff `data_cutoff_at`; nikdy nevkládej budoucí výsledky, nedoložené týmové informace ani vymyšlené důkazy.
 - Úspěšný worker/job status není sám o sobě důkazem kvalitní analýzy. Rozlišuj `SUCCESS`, `NO_RESULT`, `FAILED`, `UNRESOLVED`, `INSUFFICIENT_DATA`, skutečné důkazy a kvalitu predikce.

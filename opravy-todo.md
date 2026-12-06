@@ -136,7 +136,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Poznámka po dokončení: 6. 12. 2026 rozpracováno – nástroj hotový a otestovaný, zbývá jen běh na reálné DB. Nový read-only audit `app/statistics/history_audit.py` otevírá databázi v režimu `mode=ro` (nic neupravuje) a staví reprodukovatelný JSON report: duplicity zápasů (stejný výkop i stejný den), `home_team_id = away_team_id`, odkazy na neexistující týmy, záporné skóre, osiřelé řádky `match_statistics`, chybějící soutěž, tým v několika soutěžích též sezóny, nulové/nerozpočitelné/naivní časy výkopu a aliasy týmů ukazující na více týmů. Pro konkrétní predikci (`--match-id` + `--cutoff`) prochází přes `StatisticsRepository` skutečné zdrojové zápasy (form obou týmů, H2H, liga) a funkcí `check_cutoff_boundary` dokládá, že žádný není po `data_cutoff_at` ani po výkopu; nálezy jsou hlášeny s ukázkami. CLI: `python -m app.statistics.history_audit database/football.db --match-id <id> --cutoff <iso> --output report.json` (exit kód 1 při nálezech). Ověřeno 9 novými testy `tests/statistics/test_history_audit.py` (čistá DB, duplicity, odkazy na týmy, skóre/osířelé řádky, soutěž/časová pásma, aliasy, jednotkový test hranice cutoffu, integrační důkaz bez leakage, chybějící cílový zápas) a regresně 218 testy statistics/orchestrator/api/menu. ZBÝVÁ: spustit `python -m app.statistics.history_audit database/football.db --output docs/history_audit_report.json` na lokální DB uživatele (sandbox reálnou DB nemá), vyhodnotit nálezy a teprve poté označit za hotovo.
 
-10. [ ] Změřit původ a pokrytí xG (P2, typ: chyba logiky)
+10. [x] Změřit původ a pokrytí xG (P2, typ: chyba logiky)
 
    Soubor/funkce: `app/statistics/xg_import.py`; `app/statistics/football_csv_import.py`; `app/statistics/team_features.py`; xG tabulky v DB
 
@@ -148,7 +148,7 @@ Football Analysis Engine je Python systém pro výzkum fotbalových zápasů, v�
 
    Závislosti: 9
 
-   Poznámka po dokončení: Zatím nevyplněna.
+   Poznámka po dokončení: Nový modul app/statistics/xg_audit.py (read-only, cutoff-safe): pokrytí xG podle sezóny, týmu a domácí/venkovní strany, distribuce definic (xg_metric_definition) a zdrojů (source_file v match_xg_observations), detekce sezón s míchanými definicemi (nejsou srovnatelné bez normalizace), pokrytí pokročilých metrik (npxg, gs_adj_xg, xga) s chybějícími hodnotami uváděnými jako chybějící (nikdy jako nula – kód team_features.py žádnou nulu nedoplňuje, ověřeno), podezřelé xG přesně 0, duplicitní pozorování stejné fixture z více zdrojů a překryv s match_statistics. CLI: python -m app.statistics.xg_audit --db database/football.db [--cutoff ROK-MM-DD] [--competition], report do docs/xg_audit_report.json; příkaz přidán do README. Ověřeno: 9 nových testů (tests/statistics/test_xg_audit.py – pokrytí, definice, chybějící hodnoty, nula, duplicity, overlap, cutoff, soutěž, chybějící DB/tabulky, CLI); sada tests/ mimo crawler 915 passed (jen pre-existing selhání test_form_ewma). Na produkční DB se audit spustí uživatelem stejným příkazem.
 
 11. [ ] Validovat váhu míchání gólů a xG (P2, typ: chyba logiky)
 

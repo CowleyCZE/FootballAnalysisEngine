@@ -162,6 +162,7 @@ confirms a Brier improvement:
 python -m app.statistics.backtest --write-config      # backtest + tuning, report in docs/backtest_report.json
 python -m app.statistics.backtest --fit-calibration   # fit the 1X2 Platt calibrator from live out-of-sample predictions
 python -m app.statistics.xg_import soubor.csv --source NAZEV --dry-run   # xG import
+python -m app.statistics.xg_audit --db database/football.db            # audit pokrytí, definic a zdrojů xG (read-only, volitelně --cutoff)
 ```
 
 `config/model_params.yaml` is versioned in git (reproducibility): commit it
