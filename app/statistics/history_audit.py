@@ -42,12 +42,13 @@ def _issue(samples: List[Dict[str, Any]]) -> Dict[str, Any]:
 def _check_duplicates(conn: sqlite3.Connection) -> Dict[str, Any]:
     exact = []
     for row in conn.execute(
-        "SELECT home_team_id, away_team_id, scheduled_at, COUNT(*) AS cnt FROM matches "
+        "SELECT home_team_id, away_team_id, scheduled_at, COUNT(*) AS cnt, "
+        "GROUP_CONCAT(id) AS match_ids FROM matches "
         "WHERE home_team_id IS NOT NULL AND away_team_id IS NOT NULL AND scheduled_at IS NOT NULL "
         "GROUP BY home_team_id, away_team_id, scheduled_at HAVING COUNT(*) > 1 ORDER BY cnt DESC"
     ):
         exact.append({"home_team_id": row["home_team_id"], "away_team_id": row["away_team_id"],
-                      "scheduled_at": row["scheduled_at"], "count": row["cnt"]})
+                      "scheduled_at": row["scheduled_at"], "count": row["cnt"], "match_ids": row["match_ids"]})
     same_day = []
     for row in conn.execute(
         "SELECT home_team_id, away_team_id, date(scheduled_at) AS day, COUNT(*) AS cnt, "

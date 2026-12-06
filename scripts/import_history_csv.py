@@ -12,7 +12,7 @@ import csv
 import sqlite3
 import sys
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -47,7 +47,7 @@ def goals(text: str) -> int | None:
     return int(val) if val is not None and val.is_integer() else None
 
 
-def parse_date(text: str, timezone_name: str) -> str:
+def parse_date(text: str, timezone_name: str) -> tuple[str, "date"]:
     text = text.strip()
     formats = ("%d/%m/%y", "%d/%m/%Y", "%Y-%m-%d", "%Y-%m-%d %H:%M", "%d.%m.%Y")
     dt = None
@@ -59,12 +59,14 @@ def parse_date(text: str, timezone_name: str) -> str:
             continue
     if dt is None:
         raise ValueError(f"Neznámý formát data '{text}'")
-    return dt.replace(tzinfo=ZoneInfo(timezone_name)).astimezone(ZoneInfo("UTC")).isoformat()
+    local_day = dt.date()
+    iso = dt.replace(tzinfo=ZoneInfo(timezone_name)).astimezone(ZoneInfo("UTC")).isoformat()
+    return iso, local_day
 
 
-def import_csv(csv_path: Path, db_path: Path, competition: str, timezone_name: str) -> tuple[int, int, int]:
+def import_csv(csv_path: Path, db_path: Path, competition: str, timezone_name: str) -> tuple[int, int, int, int]:
     initialize_database(str(db_path))
-    inserted = skipped = missing_xg = 0
+    inserted = skipped = missing_xg = merged = 0
     with csv_path.open("r", encoding="utf-8-sig", newline="") as handle, sqlite3.connect(db_path) as conn:
         conn.execute("PRAGMA foreign_keys=ON")
         reader = csv.DictReader(handle)
@@ -80,7 +82,7 @@ def import_csv(csv_path: Path, db_path: Path, competition: str, timezone_name: s
                 skipped += 1
                 print(f"Přeskakuji řádek {line}: chybí týmy, datum nebo konečný výsledek.")
                 continue
-            scheduled_at = parse_date(date, timezone_name)
+            scheduled_at, local_day = parse_date(date, timezone_name)
             kickoff_known = bool(re.search(r"\b\d{1,2}:\d{2}\b", date))
             home_xg = number(value(row, "home_xg", "xg_home", "hxg"))
             away_xg = number(value(row, "away_xg", "xg_away", "axg"))
@@ -101,8 +103,29 @@ def import_csv(csv_path: Path, db_path: Path, competition: str, timezone_name: s
                 if kickoff_known:
                     conn.execute("UPDATE matches SET kickoff_time_known=1,kickoff_time_source=? WHERE id=?",(csv_path.name,match_id))
             else:
-                match_id = int(conn.execute("""INSERT INTO matches(home_team_id,away_team_id,competition_id,competition,scheduled_at,
-                    kickoff_time_known,kickoff_time_source,status) VALUES(?,?,?,?,?,?,?,'RESOLVED')""",
+                # TODO 24: stejný pár týmů ve stejném místním dni je duplicita
+                # (audit: duplicate_pairs_same_day) — sloučí se do existujícího zápasu;
+                # čas výkopu se doplní jen, pokud ho existující záznam nemá.
+                day_start = datetime.combine(local_day, datetime.min.time(), ZoneInfo(timezone_name)).astimezone(ZoneInfo("UTC")).isoformat()
+                day_end = (datetime.combine(local_day, datetime.min.time(), ZoneInfo(timezone_name)) + timedelta(days=1)).astimezone(ZoneInfo("UTC")).isoformat()
+                same_day = conn.execute(
+                    "SELECT id, kickoff_time_known FROM matches "
+                    "WHERE home_team_id=? AND away_team_id=? "
+                    "AND julianday(scheduled_at)>=julianday(?) AND julianday(scheduled_at)<julianday(?) "
+                    "ORDER BY id LIMIT 1",
+                    (home_id, away_id, day_start, day_end),
+                ).fetchone()
+                if same_day:
+                    match_id = int(same_day[0])
+                    merged += 1
+                    if kickoff_known and not same_day[1]:
+                        conn.execute(
+                            "UPDATE matches SET scheduled_at=?,kickoff_time_known=1,kickoff_time_source=? WHERE id=?",
+                            (scheduled_at, csv_path.name, match_id),
+                        )
+                else:
+                    match_id = int(conn.execute("""INSERT INTO matches(home_team_id,away_team_id,competition_id,competition,scheduled_at,
+                        kickoff_time_known,kickoff_time_source,status) VALUES(?,?,?,?,?,?,?,'RESOLVED')""",
                     (home_id,away_id,comp_id,competition,scheduled_at,int(kickoff_known),csv_path.name if kickoff_known else None)).lastrowid)
             conn.execute("""INSERT INTO match_statistics(match_id, home_goals, away_goals, home_xg, away_xg, home_xga, away_xga)
                 VALUES (?,?,?,?,?,?,?) ON CONFLICT(match_id) DO UPDATE SET home_goals=excluded.home_goals, away_goals=excluded.away_goals,
@@ -110,7 +133,7 @@ def import_csv(csv_path: Path, db_path: Path, competition: str, timezone_name: s
                 (match_id, home_goals, away_goals, home_xg, away_xg, home_xga, away_xga))
             inserted += 1
         conn.commit()
-    return inserted, skipped, missing_xg
+    return inserted, skipped, missing_xg, merged
 
 
 def main() -> int:
@@ -120,8 +143,8 @@ def main() -> int:
     parser.add_argument("--timezone", default="Europe/Prague")
     parser.add_argument("--db", default="database/football.db", type=Path)
     args = parser.parse_args()
-    inserted, skipped, missing_xg = import_csv(args.csv, args.db, args.competition, args.timezone)
-    print(f"Import dokončen: {inserted} zápasů, {skipped} přeskočených řádků, {missing_xg} zápasů bez xG.")
+    inserted, skipped, missing_xg, merged = import_csv(args.csv, args.db, args.competition, args.timezone)
+    print(f"Import dokončen: {inserted} zápasů, {skipped} přeskočených řádků, {missing_xg} zápasů bez xG, {merged} sloučených duplicit (stejný tým a den).")
     if inserted < 10:
         print("Upozornění: pro stabilnější formu a recency weighting doporučuji alespoň 10 zápasů na tým.")
     return 0
