@@ -80,11 +80,27 @@ class EngineCrawler:
             return CrawlResult(url=url, success=False, error=f"Playwright error: {str(e)}")
 
     async def crawl_and_parse(self, url: str) -> tuple[CrawlResult, ParsedDocument | None]:
+        # 0. Doména s nedávným 403 se přeskočí úplně (403 se respektuje, ne obchází) – TODO bod 20.
+        if self.rate_limiter.is_forbidden(url):
+            logger.info("[CRAWLER] Doména přeskočena po 403 (cooldown): %s", url)
+            return CrawlResult(
+                url=url,
+                response_time_ms=0,
+                success=False,
+                error="HTTP 403 (doména dočasně přeskočena po předchozím 403)",
+            ), None
+
         # 1. Rate limiting
         self.rate_limiter.wait_for_domain(url)
 
         # 2. HTTP Fetch
         result = await self.http_client.fetch(url)
+
+        # 2b. 403: doména se na cooldown vyřadí, aby ji crawl znovu neobtěžoval.
+        if result.status_code == 403:
+            self.rate_limiter.mark_forbidden(url)
+            logger.warning("[CRAWLER] HTTP 403 od %s – doména přeskočena na %s s",
+                           url, self.rate_limiter.forbidden_cooldown_seconds)
 
         # 3. Fallback na Playwright, pokud HTTP vrátilo prázdný/JS obsah
         if result.success and result.html:
