@@ -14,14 +14,7 @@ from app.statistics.calibration import (
     fit_calibration_artifact,
     load_out_of_sample_predictions,
 )
-from app.statistics.score_predictor import ExactScorePredictor
 
-
-@pytest.fixture(autouse=True)
-def _reset_params():
-    ExactScorePredictor.reset_params()
-    yield
-    ExactScorePredictor.reset_params()
 
 
 def _build_prediction_db(path, n, probs_for, seed=42):

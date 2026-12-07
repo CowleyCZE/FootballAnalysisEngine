@@ -9,12 +9,76 @@ Model: independent Poisson goals with a Dixon-Coles low-score correction.
 """
 from __future__ import annotations
 
+import dataclasses
 import math
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from app.statistics.calibration import PlattCalibrator
 from app.statistics.form import FormEngine
 from app.statistics.team_rating import compute_xg_team_ratings
+
+
+# Rozsahy laditelných parametrů (TODO 11.10 bod 2); chrání model před absurdními hodnotami.
+TUNABLE_BOUNDS = {
+    "DC_RHO": (-0.25, 0.05),
+    "DRAW_INFLATION": (0.85, 1.35),
+    "PRIOR_WEIGHT": (0.5, 4.0),
+    "FORM_DECAY": (0.02, 0.40),
+    "XG_WEIGHT": (0.0, 1.0),
+    "HOME_ADV_SPLIT": (0.95, 1.15),
+    "HOME_ADV_NO_SPLIT": (1.00, 1.20),
+    "RATING_SHRINK": (1.0, 15.0),
+    "RATING_MIN": (0.40, 0.90),
+    "RATING_MAX": (1.20, 2.00),
+}
+
+
+@dataclass(frozen=True)
+class ModelParams:
+    """Neměnná konfigurace laditelných parametrů prediktoru (TODO audit bod 2).
+
+    Instance se předává výhradně přes `predict(params=...)`; třídní atributy
+    `ExactScorePredictor` se nikdy nemutují, takže souběžné požadavky (FastAPI,
+    workery, backtest) se parametry nemohou navzájem přepisovat.
+    """
+
+    DC_RHO: float = -0.08
+    DRAW_INFLATION: float = 1.0
+    PRIOR_WEIGHT: float = 1.5
+    FORM_DECAY: float = 0.14
+    XG_WEIGHT: float = 0.35
+    HOME_ADV_SPLIT: float = 1.03
+    HOME_ADV_NO_SPLIT: float = 1.08
+    RATING_SHRINK: float = 5.0
+    RATING_MIN: float = 0.6
+    RATING_MAX: float = 1.6
+
+    @classmethod
+    def resolve(cls, overrides: Optional[Mapping[str, Any]] = None,
+                base: Optional["ModelParams"] = None) -> "ModelParams":
+        """Sestaví konfiguraci z výchozích hodnot (nebo `base`) + validovaných přepisů."""
+        start = base if base is not None else cls()
+        values = {f.name: getattr(start, f.name) for f in dataclasses.fields(cls)}
+        for key, value in (overrides or {}).items():
+            bounds = TUNABLE_BOUNDS.get(key)
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                continue
+            if bounds is None or not math.isfinite(number) or not (bounds[0] <= number <= bounds[1]):
+                continue
+            values[key] = number
+        return cls(**values)
+
+    def as_dict(self) -> Dict[str, float]:
+        return {f.name: getattr(self, f.name) for f in dataclasses.fields(self)}
+
+    def tuned(self) -> Dict[str, float]:
+        """Odchylky od výchozích hodnot (pro report a příznak `+tuned`)."""
+        defaults = ModelParams()
+        return {f.name: getattr(self, f.name) for f in dataclasses.fields(self)
+                if getattr(self, f.name) != getattr(defaults, f.name)}
 
 
 class ExactScorePredictor:
@@ -36,64 +100,24 @@ class ExactScorePredictor:
     HOME_ADV_NO_SPLIT = 1.08  # domácí výhoda bez rozdělení domácí/venku
     OUTCOME_CONSISTENT_TIP = True  # tip skóre leží uvnitř nejpravděpodobnějšího výsledku 1-X-2 (TODO 11.32)
 
-    # Laditelné parametry (backtest, TODO 11.10 bod 2): rozsahy chrání model před absurdními hodnotami.
-    TUNABLE_BOUNDS = {
-        "DC_RHO": (-0.25, 0.05),
-        "DRAW_INFLATION": (0.85, 1.35),
-        "PRIOR_WEIGHT": (0.5, 4.0),
-        "FORM_DECAY": (0.02, 0.40),
-        "XG_WEIGHT": (0.0, 1.0),
-        "HOME_ADV_SPLIT": (0.95, 1.15),
-        "HOME_ADV_NO_SPLIT": (1.00, 1.20),
-        "RATING_SHRINK": (1.0, 15.0),
-        "RATING_MIN": (0.40, 0.90),
-        "RATING_MAX": (1.20, 2.00),
-    }
+    # Zachováno kvůli zpětné kompatibilitě (reporty, backtest); jediný zdroj konfigurace je ModelParams.
+    TUNABLE_BOUNDS = TUNABLE_BOUNDS
     _DEFAULT_PARAMS = {
         "DC_RHO": -0.08, "DRAW_INFLATION": 1.0, "PRIOR_WEIGHT": 1.5, "FORM_DECAY": 0.14, "XG_WEIGHT": 0.35,
         "HOME_ADV_SPLIT": 1.03, "HOME_ADV_NO_SPLIT": 1.08,
         "RATING_SHRINK": 5.0, "RATING_MIN": 0.6, "RATING_MAX": 1.6,
     }
-    _TUNED: Dict[str, float] = {}
 
     @classmethod
-    def _resolve_params(cls, params: Optional[Mapping[str, Any]] = None) -> Tuple[Dict[str, float], Dict[str, float]]:
-        """Vrátí lokální kopii parametrů bez mutace třídních atributů."""
-        resolved = {k: float(getattr(cls, k)) for k in cls._DEFAULT_PARAMS}
-        for key, value in (params or {}).items():
-            bounds = cls.TUNABLE_BOUNDS.get(key)
-            try:
-                number = float(value)
-            except (TypeError, ValueError):
-                continue
-            if bounds is None or not math.isfinite(number) or not (bounds[0] <= number <= bounds[1]):
-                continue
-            resolved[key] = number
-        tuned = {k: resolved[k] for k in cls._DEFAULT_PARAMS if resolved[k] != cls._DEFAULT_PARAMS[k]}
-        return resolved, tuned
-
-    @classmethod
-    def apply_params(cls, params: Mapping[str, Any]) -> Dict[str, float]:
-        """Nastaví laditelné parametry (jen známé klíče, hodnoty mimo rozsah se ignorují). Vrací použité."""
-        applied: Dict[str, float] = {}
-        for key, value in (params or {}).items():
-            bounds = cls.TUNABLE_BOUNDS.get(key)
-            try:
-                number = float(value)
-            except (TypeError, ValueError):
-                continue
-            if bounds is None or not math.isfinite(number) or not (bounds[0] <= number <= bounds[1]):
-                continue
-            setattr(cls, key, number)
-            applied[key] = number
-        cls._TUNED = {k: getattr(cls, k) for k in cls._DEFAULT_PARAMS if getattr(cls, k) != cls._DEFAULT_PARAMS[k]}
-        return applied
-
-    @classmethod
-    def reset_params(cls) -> None:
-        for key, value in cls._DEFAULT_PARAMS.items():
-            setattr(cls, key, value)
-        cls._TUNED = {}
+    def _resolve_params(cls, params: Optional[Union[Mapping[str, Any], ModelParams]] = None) -> Tuple[Dict[str, float], Dict[str, float]]:
+        """Vrátí konfiguraci jako dict + odchylky od výchozích hodnot, bez mutace třídních atributů."""
+        if isinstance(params, ModelParams):
+            cfg_obj = params
+        else:
+            merged: Dict[str, Any] = dict(_ACTIVE_OVERRIDES)
+            merged.update(params or {})
+            cfg_obj = ModelParams.resolve(merged)
+        return cfg_obj.as_dict(), cfg_obj.tuned()
 
     @classmethod
     def opponent_ratings(cls, league_rows: Optional[List[Mapping[str, Any]]],
@@ -622,7 +646,7 @@ class ExactScorePredictor:
 
 def load_tuned_params(path: Optional[str] = None) -> Dict[str, float]:
     """Načte parametry z config/model_params.yaml (vytváří je jen `app.statistics.backtest --write-config`).
-    Soubor není – žádná změna; neplatné/mimo rozsah hodnoty se ignorují."""
+    Soubor není – žádná změna; neplatné/mimo rozsah hodnoty se ignorují. Nic nemutuje."""
     import os
     if os.getenv("FAE_TUNED_PARAMS", "1") == "0":
         return {}
@@ -634,9 +658,10 @@ def load_tuned_params(path: Optional[str] = None) -> Dict[str, float]:
         with open(config_path, "r", encoding="utf-8") as handle:
             data = yaml.safe_load(handle) or {}
         params = data.get("params", data) if isinstance(data, dict) else {}
-        return ExactScorePredictor.apply_params(params)
+        return ModelParams.resolve(params).tuned()
     except Exception:
         return {}
 
 
-load_tuned_params()
+# Výchozí přepisy z configu (použijí se, když volající nepředá explicitní `params`).
+_ACTIVE_OVERRIDES: Dict[str, float] = load_tuned_params()

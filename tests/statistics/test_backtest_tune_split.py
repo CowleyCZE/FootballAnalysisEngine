@@ -10,13 +10,6 @@ from app.statistics import backtest
 from app.statistics.score_predictor import ExactScorePredictor
 
 
-@pytest.fixture(autouse=True)
-def _reset_params():
-    ExactScorePredictor.reset_params()
-    yield
-    ExactScorePredictor.reset_params()
-
-
 def _inputs(n):
     return [
         {"match_id": i, "scheduled_at": f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}T12:00:00"}

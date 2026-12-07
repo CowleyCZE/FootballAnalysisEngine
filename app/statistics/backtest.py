@@ -15,7 +15,6 @@ Použití:
 from __future__ import annotations
 
 import argparse
-import contextlib
 import itertools
 import json
 import math
@@ -23,10 +22,10 @@ import os
 import random
 import sqlite3
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from app.statistics.repository import StatisticsRepository
-from app.statistics.score_predictor import ExactScorePredictor
+from app.statistics.score_predictor import ExactScorePredictor, ModelParams
 
 HISTORY_LIMIT = 20
 H2H_LIMIT = 8
@@ -153,34 +152,18 @@ def build_inputs(db_path: str, competition: Optional[str] = None, min_history: i
     return inputs
 
 
-@contextlib.contextmanager
-def _model_params(params: Optional[Mapping[str, float]]) -> Iterator[None]:
-    """Dočasně nastaví parametry (výchozí kód + `params`) a po použití obnoví původní stav."""
-    P = ExactScorePredictor
-    saved = {k: getattr(P, k) for k in P._DEFAULT_PARAMS}
-    saved_tuned = dict(P._TUNED)
-    P.reset_params()
-    if params:
-        P.apply_params(params)
-    try:
-        yield
-    finally:
-        for key, value in saved.items():
-            setattr(P, key, value)
-        P._TUNED = saved_tuned
-
-
 def evaluate(inputs: Sequence[Mapping[str, Any]], params: Optional[Mapping[str, float]] = None) -> Dict[str, Any]:
     """Spočítá metriky modelu s danými parametry (None = výchozí hodnoty z kódu)."""
+    cfg = ModelParams.resolve(params)
     items: List[Dict[str, float]] = []
-    with _model_params(params):
-        for inp in inputs:
-            pred = ExactScorePredictor.predict(
-                list(inp["rows"]), int(inp["home_team_id"]), int(inp["away_team_id"]),
-                h2h_rows=list(inp["h2h_rows"]), league_stats=inp["league_stats"], league_rows=inp["league_rows"],
-            )
-            if pred:
-                items.append(score_one(pred, int(inp["home_goals"]), int(inp["away_goals"])))
+    for inp in inputs:
+        pred = ExactScorePredictor.predict(
+            list(inp["rows"]), int(inp["home_team_id"]), int(inp["away_team_id"]),
+            h2h_rows=list(inp["h2h_rows"]), league_stats=inp["league_stats"], league_rows=inp["league_rows"],
+            params=cfg,
+        )
+        if pred:
+            items.append(score_one(pred, int(inp["home_goals"]), int(inp["away_goals"])))
     return summarize(items)
 
 
@@ -205,26 +188,27 @@ def time_split(inputs: Sequence[Mapping[str, Any]], dev_fraction: float = 0.56,
 def _score_inputs(inputs: Sequence[Mapping[str, Any]],
                   params: Optional[Mapping[str, float]] = None) -> List[Dict[str, Any]]:
     scored: List[Dict[str, Any]] = []
-    with _model_params(params):
-        for inp in inputs:
-            if "rows" not in inp:
-                continue
-            pred = ExactScorePredictor.predict(
-                list(inp["rows"]), int(inp["home_team_id"]), int(inp["away_team_id"]),
-                h2h_rows=list(inp["h2h_rows"]), league_stats=inp["league_stats"], league_rows=inp["league_rows"],
-            )
-            if not pred:
-                continue
-            item = score_one(pred, int(inp["home_goals"]), int(inp["away_goals"]))
-            item["match_id"] = int(inp["match_id"])
-            item["scheduled_at"] = inp["scheduled_at"]
-            item["season"] = inp.get("season")
-            item["probs"] = [
-                float(pred["home_win_probability"]),
-                float(pred["draw_probability"]),
-                float(pred["away_win_probability"]),
-            ]
-            scored.append(item)
+    cfg = ModelParams.resolve(params)
+    for inp in inputs:
+        if "rows" not in inp:
+            continue
+        pred = ExactScorePredictor.predict(
+            list(inp["rows"]), int(inp["home_team_id"]), int(inp["away_team_id"]),
+            h2h_rows=list(inp["h2h_rows"]), league_stats=inp["league_stats"], league_rows=inp["league_rows"],
+            params=cfg,
+        )
+        if not pred:
+            continue
+        item = score_one(pred, int(inp["home_goals"]), int(inp["away_goals"]))
+        item["match_id"] = int(inp["match_id"])
+        item["scheduled_at"] = inp["scheduled_at"]
+        item["season"] = inp.get("season")
+        item["probs"] = [
+            float(pred["home_win_probability"]),
+            float(pred["draw_probability"]),
+            float(pred["away_win_probability"]),
+        ]
+        scored.append(item)
     return scored
 
 

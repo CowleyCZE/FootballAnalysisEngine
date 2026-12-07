@@ -29,21 +29,16 @@ def _isolate_environment(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _default_model_params():
+def _default_model_params(monkeypatch):
     """Testy modelu nesmí záviset na `config/model_params.yaml` (TODO 11.22).
 
-    `load_tuned_params()` se spouští při importu; před každým testem se vrátí výchozí parametry
-    a po testu se obnoví předchozí stav (aby test, který parametry mění, nic nezanechal).
+    `load_tuned_params()` se spouští při importu do `_ACTIVE_OVERRIDES`; před každým testem
+    se přepisy vypnou, aby testy běžely čistě na výchozích hodnotách z kódu.
     """
-    from app.statistics.score_predictor import ExactScorePredictor
+    from app.statistics import score_predictor as sp
 
-    saved = {key: getattr(ExactScorePredictor, key) for key in ExactScorePredictor._DEFAULT_PARAMS}
-    saved_tuned = dict(ExactScorePredictor._TUNED)
-    ExactScorePredictor.reset_params()
+    monkeypatch.setattr(sp, "_ACTIVE_OVERRIDES", {})
     yield
-    for key, value in saved.items():
-        setattr(ExactScorePredictor, key, value)
-    ExactScorePredictor._TUNED = saved_tuned
 
 
 @pytest.fixture(scope="session")

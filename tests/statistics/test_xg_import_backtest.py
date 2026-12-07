@@ -7,15 +7,8 @@ import yaml
 
 from app.database.schema import initialize_database
 from app.statistics import backtest
-from app.statistics.score_predictor import ExactScorePredictor
+from app.statistics.score_predictor import ExactScorePredictor, ModelParams
 from app.statistics.xg_import import import_xg_rows, parse_csv
-
-
-@pytest.fixture(autouse=True)
-def _reset_model_params():
-    ExactScorePredictor.reset_params()
-    yield
-    ExactScorePredictor.reset_params()
 
 
 def _db(tmp_path):
@@ -130,13 +123,10 @@ def test_summarize_baseline_and_empty():
     assert s["baseline_brier"] == pytest.approx(0.5)
 
 
-def test_apply_params_bounds_and_reset():
-    P = ExactScorePredictor
-    applied = P.apply_params({"HOME_ADV_SPLIT": 1.10, "DC_RHO": 5.0, "UNKNOWN": 1, "FORM_DECAY": "x"})
-    assert applied == {"HOME_ADV_SPLIT": 1.10}
-    assert P.HOME_ADV_SPLIT == 1.10 and P.DC_RHO == -0.08
-    P.reset_params()
-    assert P.HOME_ADV_SPLIT == 1.03 and P._TUNED == {}
+def test_model_params_resolve_bounds_and_tuned():
+    cfg = ModelParams.resolve({"HOME_ADV_SPLIT": 1.10, "DC_RHO": 5.0, "UNKNOWN": 1, "FORM_DECAY": "x"})
+    assert cfg.HOME_ADV_SPLIT == 1.10 and cfg.DC_RHO == -0.08 and cfg.FORM_DECAY == 0.14
+    assert cfg.tuned() == {"HOME_ADV_SPLIT": 1.10}
 
 
 def _league(db):
@@ -197,7 +187,7 @@ def test_write_config_only_when_recommended(tmp_path):
     assert backtest.write_config(path, tuning, "X") is True
     from app.statistics.score_predictor import load_tuned_params
     assert load_tuned_params(path) == {"HOME_ADV_SPLIT": 1.06}
-    assert ExactScorePredictor.HOME_ADV_SPLIT == 1.06
+    assert ExactScorePredictor.HOME_ADV_SPLIT == ExactScorePredictor._DEFAULT_PARAMS["HOME_ADV_SPLIT"]
     saved = yaml.safe_load(open(path, encoding="utf-8"))
     assert saved["n_total"] == 120
     assert saved["valid_brier_tuned"] == 0.59

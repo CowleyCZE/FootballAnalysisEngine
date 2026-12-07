@@ -8,14 +8,7 @@ import yaml
 
 from app.database.schema import initialize_database
 from app.statistics import backtest
-from app.statistics.score_predictor import ExactScorePredictor
 
-
-@pytest.fixture(autouse=True)
-def _reset_params():
-    ExactScorePredictor.reset_params()
-    yield
-    ExactScorePredictor.reset_params()
 
 
 @pytest.fixture

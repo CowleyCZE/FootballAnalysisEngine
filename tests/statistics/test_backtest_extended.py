@@ -6,14 +6,7 @@ import pytest
 import yaml
 
 from app.statistics import backtest
-from app.statistics.score_predictor import ExactScorePredictor
-
-
-@pytest.fixture(autouse=True)
-def _reset_params():
-    ExactScorePredictor.reset_params()
-    yield
-    ExactScorePredictor.reset_params()
+from app.statistics.score_predictor import ExactScorePredictor, ModelParams
 
 
 def _league_rows():
@@ -30,20 +23,17 @@ def _league_rows():
 
 
 def test_rating_params_are_tunable_and_bounded():
-    applied = ExactScorePredictor.apply_params({"RATING_SHRINK": 8.0, "RATING_MIN": 0.5, "RATING_MAX": 1.8})
-    assert applied == {"RATING_SHRINK": 8.0, "RATING_MIN": 0.5, "RATING_MAX": 1.8}
-    assert ExactScorePredictor.apply_params({"RATING_SHRINK": 99.0, "RATING_MIN": 1.2, "RATING_MAX": 0.5}) == {}
-    assert ExactScorePredictor.RATING_SHRINK == 8.0
+    cfg = ModelParams.resolve({"RATING_SHRINK": 8.0, "RATING_MIN": 0.5, "RATING_MAX": 1.8})
+    assert (cfg.RATING_SHRINK, cfg.RATING_MIN, cfg.RATING_MAX) == (8.0, 0.5, 1.8)
+    assert ModelParams.resolve({"RATING_SHRINK": 99.0, "RATING_MIN": 1.2, "RATING_MAX": 0.5}) == ModelParams()
 
 
-def test_rating_bounds_change_ratings_and_reset_restores_defaults():
+def test_rating_bounds_change_ratings_and_defaults_stay_clean():
     rows = _league_rows()
     base = ExactScorePredictor.opponent_ratings(rows, 1.3)
-    ExactScorePredictor.apply_params({"RATING_SHRINK": 1.0, "RATING_MIN": 0.9, "RATING_MAX": 1.2})
-    tight = ExactScorePredictor.opponent_ratings(rows, 1.3)
+    tight = ExactScorePredictor.opponent_ratings(rows, 1.3, rating_shrink=1.0, rating_min=0.9, rating_max=1.2)
     assert all(0.9 <= v <= 1.2 for pair in tight.values() for v in pair)
     assert tight != base
-    ExactScorePredictor.reset_params()
     assert ExactScorePredictor.opponent_ratings(rows, 1.3) == base
     assert (ExactScorePredictor.RATING_MIN, ExactScorePredictor.RATING_MAX) == ExactScorePredictor.RATING_BOUNDS
 
