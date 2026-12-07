@@ -32,6 +32,7 @@ def main():
         run_id = orchestrator.start_pipeline(args.match_id, data_cutoff_at=datetime.now(timezone.utc))
         print(f"Pipeline initialized successfully.")
         print(f"Run ID: {run_id}")
+        print("Note: the pipeline is processed by a worker; start scripts/run_worker.py if none is running (check: python cli.py workers).")
 
     elif args.command == "status":
         with contextlib.closing(sqlite3.connect(orchestrator.db_path)) as conn:

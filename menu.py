@@ -117,15 +117,17 @@ def get_or_create_competition(cursor: sqlite3.Cursor, name: str) -> int:
 
 def list_matches() -> List[sqlite3.Row]:
     conn = get_connection()
-    rows = conn.execute("""
-        SELECT m.id, m.status, m.scheduled_at, m.competition,
-               th.name AS home_team, ta.name AS away_team
-        FROM matches m
-        LEFT JOIN teams th ON m.home_team_id = th.id
-        LEFT JOIN teams ta ON m.away_team_id = ta.id
-        ORDER BY m.scheduled_at, m.id
-    """).fetchall()
-    conn.close()
+    try:
+        rows = conn.execute("""
+            SELECT m.id, m.status, m.scheduled_at, m.competition,
+                   th.name AS home_team, ta.name AS away_team
+            FROM matches m
+            LEFT JOIN teams th ON m.home_team_id = th.id
+            LEFT JOIN teams ta ON m.away_team_id = ta.id
+            ORDER BY m.scheduled_at, m.id
+        """).fetchall()
+    finally:
+        conn.close()
     return rows
 
 
@@ -154,18 +156,20 @@ def print_matches(rows: List[sqlite3.Row]) -> None:
 
 def list_all_pipeline_runs() -> List[sqlite3.Row]:
     conn = get_connection()
-    rows = conn.execute("""
-        SELECT p.run_id, p.match_id, p.state, p.cycle, p.max_cycles,
-               p.started_at, p.updated_at, p.finished_at, p.error_text,
-               th.name AS home_team, ta.name AS away_team,
-               m.competition, m.scheduled_at
-        FROM pipeline_runs p
-        JOIN matches m ON p.match_id = m.id
-        LEFT JOIN teams th ON m.home_team_id = th.id
-        LEFT JOIN teams ta ON m.away_team_id = ta.id
-        ORDER BY p.started_at DESC, p.id DESC
-    """).fetchall()
-    conn.close()
+    try:
+        rows = conn.execute("""
+            SELECT p.run_id, p.match_id, p.state, p.cycle, p.max_cycles,
+                   p.started_at, p.updated_at, p.finished_at, p.error_text,
+                   th.name AS home_team, ta.name AS away_team,
+                   m.competition, m.scheduled_at
+            FROM pipeline_runs p
+            JOIN matches m ON p.match_id = m.id
+            LEFT JOIN teams th ON m.home_team_id = th.id
+            LEFT JOIN teams ta ON m.away_team_id = ta.id
+            ORDER BY p.started_at DESC, p.id DESC
+        """).fetchall()
+    finally:
+        conn.close()
     return rows
 
 
@@ -271,12 +275,7 @@ def add_match() -> None:
         conn.commit()
         print(f"\n  ✔ Zápas #{match_id} uložen: "
               f"{home} vs {away} ({competition}), {kickoff_utc.strftime('%Y-%m-%d %H:%M UTC')}")
-        active_workers = conn.execute(
-            "SELECT COUNT(*) FROM workers WHERE status IN ('IDLE', 'BUSY') AND last_heartbeat >= ?",
-            ((datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat(),),
-        ).fetchone()[0]
-        if active_workers == 0:
-            print("  ! Žádný aktivní worker – analýza by čekala ve frontě (spusťte scripts/run_worker.py).")
+        _print_worker_status(conn)
         answer = input("  Spustit analýzu hned? [Y/n]: ").strip().lower()
         if answer in ("n", "no", "ne"):
             print("  Analýza nespuněna – zápas lze spustit později z menu (volba 6).")
@@ -326,6 +325,21 @@ def add_team() -> None:
 # 2. Spustit analýzu
 # ---------------------------------------------------------------------------
 
+def _print_worker_status(conn: sqlite3.Connection) -> None:
+    """Krátký stavový řádek: aktivní workery a čekající joby ve frontě (TODO audit bod 17)."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    workers = conn.execute(
+        "SELECT COUNT(*) FROM workers WHERE status IN ('IDLE', 'BUSY') AND last_heartbeat >= ?",
+        (cutoff,),
+    ).fetchone()[0]
+    queued = conn.execute(
+        "SELECT COUNT(*) FROM jobs WHERE status IN ('PENDING', 'RETRY')"
+    ).fetchone()[0]
+    print(f"  Stav: aktivní workery: {workers} | čekající joby: {queued}")
+    if workers == 0:
+        print("  ! Žádný aktivní worker – spusťte scripts/run_worker.py, jinak analýza počká ve frontě.")
+
+
 def run_analysis() -> None:
     print("\n=== Spustit analýzu ===")
     rows = list_matches()
@@ -349,6 +363,11 @@ def run_analysis() -> None:
     else:
         cutoff_utc = datetime.now(timezone.utc)
 
+    conn = get_connection()
+    try:
+        _print_worker_status(conn)
+    finally:
+        conn.close()
     try:
         orchestrator = MasterOrchestrator(db_path=DB_PATH)
         run_id = orchestrator.start_pipeline(
@@ -362,6 +381,7 @@ def run_analysis() -> None:
         print(f"  ! {e}")
     except Exception as e:
         print(f"  ! Nepodařilo se spustit pipeline: {e}")
+        print("    Zkontrolujte, zda běží worker (scripts/run_worker.py), a zkuste akci opakovat.")
 
 
 # ---------------------------------------------------------------------------
@@ -424,244 +444,246 @@ def show_analysis_results() -> None:
         return
 
     conn = get_connection()
-    run_id = pipeline["run_id"]
-    match_id = pipeline["match_id"]
+    try:
+        run_id = pipeline["run_id"]
+        match_id = pipeline["match_id"]
 
-    print("\n  --- Základní info ---")
-    print(f"  Zápas:      {pipeline['home_team']} vs {pipeline['away_team']}")
-    print(f"  Soutěž:     {pipeline['competition'] or '?'}")
-    print(f"  Datum:      {pipeline['scheduled_at'] or '?'}")
-    print(f"  Run ID:     {run_id}")
-    print(f"  Stav runu:  {pipeline['state']}")
+        print("\n  --- Základní info ---")
+        print(f"  Zápas:      {pipeline['home_team']} vs {pipeline['away_team']}")
+        print(f"  Soutěž:     {pipeline['competition'] or '?'}")
+        print(f"  Datum:      {pipeline['scheduled_at'] or '?'}")
+        print(f"  Run ID:     {run_id}")
+        print(f"  Stav runu:  {pipeline['state']}")
 
-    # Produkční AIWorker ukládá výsledek do jobs.result_json, ne do ai_runs.
-    ai = conn.execute(
-        "SELECT status, result_json, error_text FROM jobs "
-        "WHERE run_id = ? AND job_type = 'AI_ANALYSIS' ORDER BY id DESC LIMIT 1",
-        (run_id,),
-    ).fetchone() if run_id else None
-    print("\n  --- AI Analýza ---")
-    if ai:
-        print(f"  Stav jobu: {ai['status']}")
-        raw = ai["result_json"]
-        if raw:
-            try:
-                parsed = json.loads(raw)
-                if isinstance(parsed, dict):
-                    print(f"  Stav analýzy: {parsed.get('status', '?')}")
-                    conclusion = parsed.get("conclusion") or parsed.get("summary")
-                    if conclusion:
-                        print(f"  Závěr: {conclusion}")
-                    teams_analysis = parsed.get("teams") or parsed.get("team_analysis")
-                    if teams_analysis:
-                        _print_analysis_block("Analýza týmů", teams_analysis)
-                    key_factors = parsed.get("key_factors")
-                    if key_factors:
-                        _print_analysis_block("Klíčové faktory", key_factors)
-                    if not conclusion and not teams_analysis and not key_factors:
+        # Produkční AIWorker ukládá výsledek do jobs.result_json, ne do ai_runs.
+        ai = conn.execute(
+            "SELECT status, result_json, error_text FROM jobs "
+            "WHERE run_id = ? AND job_type = 'AI_ANALYSIS' ORDER BY id DESC LIMIT 1",
+            (run_id,),
+        ).fetchone() if run_id else None
+        print("\n  --- AI Analýza ---")
+        if ai:
+            print(f"  Stav jobu: {ai['status']}")
+            raw = ai["result_json"]
+            if raw:
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, dict):
+                        print(f"  Stav analýzy: {parsed.get('status', '?')}")
+                        conclusion = parsed.get("conclusion") or parsed.get("summary")
+                        if conclusion:
+                            print(f"  Závěr: {conclusion}")
+                        teams_analysis = parsed.get("teams") or parsed.get("team_analysis")
+                        if teams_analysis:
+                            _print_analysis_block("Analýza týmů", teams_analysis)
+                        key_factors = parsed.get("key_factors")
+                        if key_factors:
+                            _print_analysis_block("Klíčové faktory", key_factors)
+                        if not conclusion and not teams_analysis and not key_factors:
+                            print(f"  Odpověď: {json.dumps(parsed, ensure_ascii=False)[:2000]}")
+                    else:
                         print(f"  Odpověď: {json.dumps(parsed, ensure_ascii=False)[:2000]}")
+                except (ValueError, TypeError):
+                    print(f"  Odpověď: {str(raw)[:2000]}")
+            elif ai["error_text"]:
+                print(f"  Chyba: {ai['error_text']}")
+            else:
+                print("  Job zatím neobsahuje výsledek.")
+        else:
+            st = pipeline["state"] if pipeline else "N/A"
+            err = pipeline["error_text"] if pipeline and pipeline["error_text"] else ""
+            if st in ("UNRESOLVED", "FAILED", "CANCELLED"):
+                reason = f" ({err})" if err else ""
+                print(f"  AI analýza nebyla vytvořena — pipeline skončila ve stavu '{st}'{reason}.")
+            else:
+                print(f"  AI analýza nebyla vytvořena (aktuální stav pipeline: {st}).")
+
+        # Audit
+        audit = conn.execute(
+            "SELECT status, result_json, error_text FROM jobs "
+            "WHERE run_id = ? AND job_type = 'AUDIT' ORDER BY id DESC LIMIT 1",
+            (run_id,),
+        ).fetchone() if run_id else None
+        print("\n  --- Audit ---")
+        if audit:
+            print(f"  Stav jobu: {audit['status']}")
+            if audit["result_json"]:
+                try:
+                    audit_result = json.loads(audit["result_json"])
+                    print(f"  Výsledek auditu: {audit_result.get('status', '?')}  |  "
+                          f"Skóre: {audit_result.get('audit_score', '?')}")
+                    for issue in audit_result.get("issues", [])[:20]:
+                        print(f"    [{issue.get('severity', '?')}] {issue.get('type', '')}: "
+                              f"{issue.get('description', '')}")
+                except (ValueError, TypeError):
+                    print(f"  Nečitelný výsledek auditu: {str(audit['result_json'])[:1000]}")
+            elif audit["error_text"]:
+                print(f"  Chyba: {audit['error_text']}")
+            else:
+                print("  Job zatím neobsahuje výsledek.")
+        else:
+            st = pipeline["state"] if pipeline else "N/A"
+            err = pipeline["error_text"] if pipeline and pipeline["error_text"] else ""
+            if st in ("UNRESOLVED", "FAILED", "CANCELLED"):
+                reason = f" ({err})" if err else ""
+                print(f"  Audit nebyl vytvořen — pipeline skončila ve stavu '{st}'{reason}.")
+            else:
+                print(f"  Audit nebyl vytvořen (aktuální stav pipeline: {st}).")
+
+        # Diagnostika vyhledávání / Research
+        research_jobs = conn.execute(
+            "SELECT job_id, payload_json, result_json, error_text FROM jobs "
+            "WHERE run_id = ? AND job_type = 'RESEARCH' ORDER BY id",
+            (run_id,),
+        ).fetchall() if run_id else []
+        print("\n  --- Diagnostika vyhledávání (Research) ---")
+        if research_jobs:
+            for rj in research_jobs:
+                domain_str = "?"
+                if rj["payload_json"]:
+                    try:
+                        p = json.loads(rj["payload_json"])
+                        domain_str = p.get("domain", "?")
+                    except Exception:
+                        pass
+                print(f"  Doména {domain_str}:")
+                if rj["result_json"]:
+                    try:
+                        res_dict = json.loads(rj["result_json"])
+                        warns = res_dict.get("warnings", []) if isinstance(res_dict, dict) else []
+                        if warns:
+                            for w in warns:
+                                print(f"    ! {w}")
+                        else:
+                            st = res_dict.get("status", "SUCCESS")
+                            print(f"    ✔ Výzkum dokončen se stavem '{st}' (důkazů: {res_dict.get('evidence_count', 0)}, zdrojů: {res_dict.get('sources_count', 0)}).")
+                    except Exception:
+                        print(f"    ! {str(rj['result_json'])[:200]}")
+                elif rj["error_text"]:
+                    print(f"    ! Chyba: {rj['error_text']}")
                 else:
-                    print(f"  Odpověď: {json.dumps(parsed, ensure_ascii=False)[:2000]}")
-            except (ValueError, TypeError):
-                print(f"  Odpověď: {str(raw)[:2000]}")
-        elif ai["error_text"]:
-            print(f"  Chyba: {ai['error_text']}")
+                    print("    (Čeká na zpracování nebo probíhá.)")
         else:
-            print("  Job zatím neobsahuje výsledek.")
-    else:
-        st = pipeline["state"] if pipeline else "N/A"
-        err = pipeline["error_text"] if pipeline and pipeline["error_text"] else ""
-        if st in ("UNRESOLVED", "FAILED", "CANCELLED"):
-            reason = f" ({err})" if err else ""
-            print(f"  AI analýza nebyla vytvořena — pipeline skončila ve stavu '{st}'{reason}.")
-        else:
-            print(f"  AI analýza nebyla vytvořena (aktuální stav pipeline: {st}).")
+            print("  (Žádné výzkumné joby.)")
 
-    # Audit
-    audit = conn.execute(
-        "SELECT status, result_json, error_text FROM jobs "
-        "WHERE run_id = ? AND job_type = 'AUDIT' ORDER BY id DESC LIMIT 1",
-        (run_id,),
-    ).fetchone() if run_id else None
-    print("\n  --- Audit ---")
-    if audit:
-        print(f"  Stav jobu: {audit['status']}")
-        if audit["result_json"]:
-            try:
-                audit_result = json.loads(audit["result_json"])
-                print(f"  Výsledek auditu: {audit_result.get('status', '?')}  |  "
-                      f"Skóre: {audit_result.get('audit_score', '?')}")
-                for issue in audit_result.get("issues", [])[:20]:
-                    print(f"    [{issue.get('severity', '?')}] {issue.get('type', '')}: "
-                          f"{issue.get('description', '')}")
-            except (ValueError, TypeError):
-                print(f"  Nečitelný výsledek auditu: {str(audit['result_json'])[:1000]}")
-        elif audit["error_text"]:
-            print(f"  Chyba: {audit['error_text']}")
+        # Claims
+        run_db = conn.execute("SELECT id FROM runs WHERE run_id = ?", (run_id,)).fetchone() if run_id else None
+        claims = conn.execute(
+            "SELECT claim_text, status, confidence FROM claims WHERE run_id = ? ORDER BY id DESC LIMIT 30",
+            (run_db["id"],),
+        ).fetchall() if run_db else []
+        print("\n  --- Claims ---")
+        if claims:
+            for c in claims:
+                conf = f"{c['confidence']:.2f}" if c["confidence"] is not None else "?"
+                print(f"    [{c['status']}] (důvěryhodnost {conf}) {c['claim_text'][:120]}")
         else:
-            print("  Job zatím neobsahuje výsledek.")
-    else:
-        st = pipeline["state"] if pipeline else "N/A"
-        err = pipeline["error_text"] if pipeline and pipeline["error_text"] else ""
-        if st in ("UNRESOLVED", "FAILED", "CANCELLED"):
-            reason = f" ({err})" if err else ""
-            print(f"  Audit nebyl vytvořen — pipeline skončila ve stavu '{st}'{reason}.")
-        else:
-            print(f"  Audit nebyl vytvořen (aktuální stav pipeline: {st}).")
+            print("  (Žádná tvrzení.)")
 
-    # Diagnostika vyhledávání / Research
-    research_jobs = conn.execute(
-        "SELECT job_id, payload_json, result_json, error_text FROM jobs "
-        "WHERE run_id = ? AND job_type = 'RESEARCH' ORDER BY id",
-        (run_id,),
-    ).fetchall() if run_id else []
-    print("\n  --- Diagnostika vyhledávání (Research) ---")
-    if research_jobs:
-        for rj in research_jobs:
-            domain_str = "?"
-            if rj["payload_json"]:
+        # Statistiky a snapshoty
+        prediction = conn.execute(
+            "SELECT * FROM match_predictions WHERE run_id = ?", (run_id,)
+        ).fetchone() if run_id else None
+        print("\n  --- Pravděpodobnostní tip přesného skóre ---")
+        if prediction:
+            print(f"  Tip skóre (nejpravděpodobnější výsledek 1X2): {prediction['predicted_home_goals']}:{prediction['predicted_away_goals']}")
+            print(f"  Očekávané góly: domácí {prediction['expected_home_goals']:.2f} | hosté {prediction['expected_away_goals']:.2f}")
+            print(f"  Pravděpodobnosti 1-X-2: {prediction['home_win_probability']:.1%} / {prediction['draw_probability']:.1%} / {prediction['away_win_probability']:.1%}")
+            print(f"  Historické zápasy ve vzorku: {prediction['sample_size']} | model {prediction['model_version']}")
+            factors = json.loads(prediction["factors_json"]) if "factors_json" in prediction.keys() and prediction["factors_json"] else {}
+            if isinstance(factors, dict) and factors.get("modal_score"):
+                modal_prob = factors.get("modal_score_probability")
+                modal_text = factors["modal_score"].replace("-", ":")
+                if modal_prob is not None:
+                    modal_text += f" ({modal_prob:.1%})"
+                print(f"  Nejpravděpodobnější přesné skóre: {modal_text}")
+            scores = json.loads(prediction["score_probabilities_json"] or "{}")
+            if scores:
+                top3 = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)[:3]
+                print("  Top-3 skóre: " + ", ".join(f"{score.replace('-', ':')} ({prob:.1%})" for score, prob in top3))
+            if factors.get("prior_only"):
+                print("  ! Pouze prior: pro alespoň jeden tým chybí historie, tip má nízkou důvěru.")
+        else:
+            print("  Zatím nelze vypočítat: chybí použitelná historie skóre obou týmů před cutoffem.")
+
+        # Statistiky a snapshoty
+        print("\n  --- Statistiky ---")
+        run_db = conn.execute("SELECT id FROM runs WHERE run_id = ?", (run_id,)).fetchone() if run_id else None
+        snapshots = conn.execute(
+            "SELECT s.*, t.name as team_name "
+            "FROM statistical_snapshots s "
+            "LEFT JOIN teams t ON s.team_id = t.id "
+            "WHERE s.run_id = ? "
+            "ORDER BY s.id",
+            (run_db["id"],),
+        ).fetchall() if run_db else []
+
+        if snapshots:
+            print(f"  {'Tým':<20} {'Metrika':<15} {'Hodnota':<10} {'Sample':<8} {'xG cov.':<10} {'Cutoff':<20}")
+            print("  " + "-" * 85)
+            unsupported_seen = False
+            for snap in snapshots:
+                from app.statistics.team_features import metric_availability, UNSUPPORTED_BY_FEED_LABEL
+                tname = snap["team_name"] or "Zápas/Celkem"
+                if metric_availability(snap["metric"], snap["value"], snap["sample_size"]):
+                    val = "nepodpor."
+                    unsupported_seen = True
+                else:
+                    val = f"{snap['value']:.2f}" if snap["value"] is not None else "N/A"
+                cov = f"{snap['coverage'] * 100:.0f}%" if snap["coverage"] is not None else "?"
+                cutoff_val = snap["data_cutoff_at"][:19] if snap["data_cutoff_at"] else "?"
+                print(f"  {tname:<20} {snap['metric']:<15} {val:<10} {snap['sample_size']:<8} {cov:<10} {cutoff_val:<20}")
+            if unsupported_seen:
+                print(f"  * nepodpor. = {UNSUPPORTED_BY_FEED_LABEL} (zdroj neobsahuje střelecké souřadnice/penalty/game-state data).")
+        else:
+            stats = conn.execute(
+                "SELECT * FROM match_statistics WHERE match_id = ?", (match_id,)
+            ).fetchone()
+            if stats:
+                keys = ["home_goals", "away_goals", "home_shots", "away_shots",
+                        "home_shots_on_target", "away_shots_on_target",
+                        "home_possession", "away_possession", "home_corners", "away_corners",
+                        "home_yellow_cards", "away_yellow_cards", "home_red_cards", "away_red_cards",
+                        "home_xg", "away_xg"]
+                for k in keys:
+                    if stats[k] is not None:
+                        print(f"    {k}: {stats[k]}")
+            else:
+                print("  (Žádné statistické snapshoty pro tento run.)")
+
+        stats_job = conn.execute(
+            "SELECT result_json, error_text FROM jobs WHERE run_id = ? AND job_type = 'STATISTICS' ORDER BY id DESC LIMIT 1",
+            (run_id,),
+        ).fetchone() if run_id else None
+        if stats_job:
+            if stats_job["result_json"]:
                 try:
-                    p = json.loads(rj["payload_json"])
-                    domain_str = p.get("domain", "?")
-                except Exception:
-                    pass
-            print(f"  Doména {domain_str}:")
-            if rj["result_json"]:
-                try:
-                    res_dict = json.loads(rj["result_json"])
+                    res_dict = json.loads(stats_job["result_json"])
                     warns = res_dict.get("warnings", []) if isinstance(res_dict, dict) else []
                     if warns:
+                        print("\n  Varování statistik:")
                         for w in warns:
                             print(f"    ! {w}")
-                    else:
-                        st = res_dict.get("status", "SUCCESS")
-                        print(f"    ✔ Výzkum dokončen se stavem '{st}' (důkazů: {res_dict.get('evidence_count', 0)}, zdrojů: {res_dict.get('sources_count', 0)}).")
                 except Exception:
-                    print(f"    ! {str(rj['result_json'])[:200]}")
-            elif rj["error_text"]:
-                print(f"    ! Chyba: {rj['error_text']}")
-            else:
-                print("    (Čeká na zpracování nebo probíhá.)")
-    else:
-        print("  (Žádné výzkumné joby.)")
+                    pass
+            elif stats_job["error_text"]:
+                print(f"\n  Chyba výpočtu statistik: {stats_job['error_text']}")
 
-    # Claims
-    run_db = conn.execute("SELECT id FROM runs WHERE run_id = ?", (run_id,)).fetchone() if run_id else None
-    claims = conn.execute(
-        "SELECT claim_text, status, confidence FROM claims WHERE run_id = ? ORDER BY id DESC LIMIT 30",
-        (run_db["id"],),
-    ).fetchall() if run_db else []
-    print("\n  --- Claims ---")
-    if claims:
-        for c in claims:
-            conf = f"{c['confidence']:.2f}" if c["confidence"] is not None else "?"
-            print(f"    [{c['status']}] (důvěryhodnost {conf}) {c['claim_text'][:120]}")
-    else:
-        print("  (Žádná tvrzení.)")
-
-    # Statistiky a snapshoty
-    prediction = conn.execute(
-        "SELECT * FROM match_predictions WHERE run_id = ?", (run_id,)
-    ).fetchone() if run_id else None
-    print("\n  --- Pravděpodobnostní tip přesného skóre ---")
-    if prediction:
-        print(f"  Tip skóre (nejpravděpodobnější výsledek 1X2): {prediction['predicted_home_goals']}:{prediction['predicted_away_goals']}")
-        print(f"  Očekávané góly: domácí {prediction['expected_home_goals']:.2f} | hosté {prediction['expected_away_goals']:.2f}")
-        print(f"  Pravděpodobnosti 1-X-2: {prediction['home_win_probability']:.1%} / {prediction['draw_probability']:.1%} / {prediction['away_win_probability']:.1%}")
-        print(f"  Historické zápasy ve vzorku: {prediction['sample_size']} | model {prediction['model_version']}")
-        factors = json.loads(prediction["factors_json"]) if "factors_json" in prediction.keys() and prediction["factors_json"] else {}
-        if isinstance(factors, dict) and factors.get("modal_score"):
-            modal_prob = factors.get("modal_score_probability")
-            modal_text = factors["modal_score"].replace("-", ":")
-            if modal_prob is not None:
-                modal_text += f" ({modal_prob:.1%})"
-            print(f"  Nejpravděpodobnější přesné skóre: {modal_text}")
-        scores = json.loads(prediction["score_probabilities_json"] or "{}")
-        if scores:
-            top3 = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)[:3]
-            print("  Top-3 skóre: " + ", ".join(f"{score.replace('-', ':')} ({prob:.1%})" for score, prob in top3))
-        if factors.get("prior_only"):
-            print("  ! Pouze prior: pro alespoň jeden tým chybí historie, tip má nízkou důvěru.")
-    else:
-        print("  Zatím nelze vypočítat: chybí použitelná historie skóre obou týmů před cutoffem.")
-
-    # Statistiky a snapshoty
-    print("\n  --- Statistiky ---")
-    run_db = conn.execute("SELECT id FROM runs WHERE run_id = ?", (run_id,)).fetchone() if run_id else None
-    snapshots = conn.execute(
-        "SELECT s.*, t.name as team_name "
-        "FROM statistical_snapshots s "
-        "LEFT JOIN teams t ON s.team_id = t.id "
-        "WHERE s.run_id = ? "
-        "ORDER BY s.id",
-        (run_db["id"],),
-    ).fetchall() if run_db else []
-
-    if snapshots:
-        print(f"  {'Tým':<20} {'Metrika':<15} {'Hodnota':<10} {'Sample':<8} {'xG cov.':<10} {'Cutoff':<20}")
-        print("  " + "-" * 85)
-        unsupported_seen = False
-        for snap in snapshots:
-            from app.statistics.team_features import metric_availability, UNSUPPORTED_BY_FEED_LABEL
-            tname = snap["team_name"] or "Zápas/Celkem"
-            if metric_availability(snap["metric"], snap["value"], snap["sample_size"]):
-                val = "nepodpor."
-                unsupported_seen = True
-            else:
-                val = f"{snap['value']:.2f}" if snap["value"] is not None else "N/A"
-            cov = f"{snap['coverage'] * 100:.0f}%" if snap["coverage"] is not None else "?"
-            cutoff_val = snap["data_cutoff_at"][:19] if snap["data_cutoff_at"] else "?"
-            print(f"  {tname:<20} {snap['metric']:<15} {val:<10} {snap['sample_size']:<8} {cov:<10} {cutoff_val:<20}")
-        if unsupported_seen:
-            print(f"  * nepodpor. = {UNSUPPORTED_BY_FEED_LABEL} (zdroj neobsahuje střelecké souřadnice/penalty/game-state data).")
-    else:
-        stats = conn.execute(
-            "SELECT * FROM match_statistics WHERE match_id = ?", (match_id,)
-        ).fetchone()
-        if stats:
-            keys = ["home_goals", "away_goals", "home_shots", "away_shots",
-                    "home_shots_on_target", "away_shots_on_target",
-                    "home_possession", "away_possession", "home_corners", "away_corners",
-                    "home_yellow_cards", "away_yellow_cards", "home_red_cards", "away_red_cards",
-                    "home_xg", "away_xg"]
-            for k in keys:
-                if stats[k] is not None:
-                    print(f"    {k}: {stats[k]}")
+        # Stav pipeline
+        print("\n  --- Stav pipeline ---")
+        if pipeline:
+            jobs = conn.execute(
+                "SELECT status, COUNT(*) AS cnt FROM jobs WHERE run_id = ? GROUP BY status", (pipeline["run_id"],)
+            ).fetchall()
+            print(f"  Run ID: {pipeline['run_id']}  |  Stav: {pipeline['state']}  |  "
+                  f"Cyklus: {pipeline['cycle']}/{pipeline['max_cycles']}")
+            for j in jobs:
+                print(f"    {j['status']}: {j['cnt']} jobů")
         else:
-            print("  (Žádné statistické snapshoty pro tento run.)")
+            print("  (Žádný pipeline run.)")
 
-    stats_job = conn.execute(
-        "SELECT result_json, error_text FROM jobs WHERE run_id = ? AND job_type = 'STATISTICS' ORDER BY id DESC LIMIT 1",
-        (run_id,),
-    ).fetchone() if run_id else None
-    if stats_job:
-        if stats_job["result_json"]:
-            try:
-                res_dict = json.loads(stats_job["result_json"])
-                warns = res_dict.get("warnings", []) if isinstance(res_dict, dict) else []
-                if warns:
-                    print("\n  Varování statistik:")
-                    for w in warns:
-                        print(f"    ! {w}")
-            except Exception:
-                pass
-        elif stats_job["error_text"]:
-            print(f"\n  Chyba výpočtu statistik: {stats_job['error_text']}")
-
-    # Stav pipeline
-    print("\n  --- Stav pipeline ---")
-    if pipeline:
-        jobs = conn.execute(
-            "SELECT status, COUNT(*) AS cnt FROM jobs WHERE run_id = ? GROUP BY status", (pipeline["run_id"],)
-        ).fetchall()
-        print(f"  Run ID: {pipeline['run_id']}  |  Stav: {pipeline['state']}  |  "
-              f"Cyklus: {pipeline['cycle']}/{pipeline['max_cycles']}")
-        for j in jobs:
-            print(f"    {j['status']}: {j['cnt']} jobů")
-    else:
-        print("  (Žádný pipeline run.)")
-
-    conn.close()
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------------------
@@ -685,89 +707,91 @@ def check_analysis_status() -> None:
         return
 
     conn = get_connection()
-    run_id = pipeline["run_id"]
+    try:
+        run_id = pipeline["run_id"]
 
-    print(f"\n  Run ID: {run_id}")
-    print(f"  Zápas:  {pipeline['home_team']} vs {pipeline['away_team']} (#{pipeline['match_id']})")
-    print(f"  Stav:   {pipeline['state']}  |  Cyklus: {pipeline['cycle']}/{pipeline['max_cycles']}")
-    print(f"  Start:  {pipeline['started_at']}  |  Poslední aktualizace: {pipeline['updated_at']}")
-    if pipeline["finished_at"]:
-        print(f"  Konec:  {pipeline['finished_at']}")
-    if pipeline["error_text"]:
-        print(f"  Důvod/Chyba: {pipeline['error_text']}")
+        print(f"\n  Run ID: {run_id}")
+        print(f"  Zápas:  {pipeline['home_team']} vs {pipeline['away_team']} (#{pipeline['match_id']})")
+        print(f"  Stav:   {pipeline['state']}  |  Cyklus: {pipeline['cycle']}/{pipeline['max_cycles']}")
+        print(f"  Start:  {pipeline['started_at']}  |  Poslední aktualizace: {pipeline['updated_at']}")
+        if pipeline["finished_at"]:
+            print(f"  Konec:  {pipeline['finished_at']}")
+        if pipeline["error_text"]:
+            print(f"  Důvod/Chyba: {pipeline['error_text']}")
 
-    # Souhrn běhu s jmenovateli a rozpadem podle typu úlohy
-    summary = MasterOrchestrator(db_path=DB_PATH).build_run_summary(run_id)
-    print("\n  Souhrn běhu s jmenovateli (stav: %s):" % summary.get("state", "?"))
-    if summary:
-        counts = summary.get("counts", {})
-        print(f"    Zápasů: 1  |  Běhů pro zápas: {counts.get('runs_for_match', 1)}  |  "
-              f"Jobů celkem: {counts.get('jobs', 0)}  |  Research úloh: {counts.get('research_tasks', 0)}")
-        for job_type, bucket in (summary.get("jobs_by_type") or {}).items():
-            statuses = ", ".join(f"{s} {c}" for s, c in sorted(bucket["statuses"].items()))
-            print(f"    {job_type:<12} celkem {bucket['total']}: {statuses}")
-        domains = summary.get("domains", {})
-        print(f"    Povinné research domény: {domains.get('required_tasks_successful', 0)}/{domains.get('required_tasks', 0)} splněno "
-              f"(domén celkem {domains.get('total', 0)})")
-        for domain, bucket in (domains.get("by_domain") or {}).items():
-            statuses = ", ".join(f"{s} {c}" for s, c in sorted(bucket["statuses"].items()))
-            print(f"      {domain:<18} úloh {bucket['total']} (povinných {bucket['required']}): {statuses}")
-        not_ok = summary.get("required_jobs", {}).get("items", [])
-        if not_ok:
-            print("    Povinné joby bez SUCCESS:")
-            for item in not_ok:
-                note = " (přijato – viz policy research)" if item.get("accepted") else ""
-                print(f"      {item['job_type']} → {item['status']} (pokusy {item['attempts']}){note}")
-        reason_codes = summary.get("research_reason_codes", [])
-        if reason_codes:
-            print("    Research důvody (reason codes):")
-            for rc in reason_codes:
-                retriable = "opakovatelný" if rc.get("retriable") else "neopakovatelný"
-                print(f"      {rc['reason_code']} ({retriable}, stav {rc.get('result_status') or '?'})")
-        unresolved = summary.get("unresolved", {})
-        if unresolved.get("is_unresolved"):
-            print(f"    Běh UNRESOLVED – důvod: {unresolved.get('reason') or 'neuveden'}")
-    else:
-        print("    (Žádné joby.)")
+        # Souhrn běhu s jmenovateli a rozpadem podle typu úlohy
+        summary = MasterOrchestrator(db_path=DB_PATH).build_run_summary(run_id)
+        print("\n  Souhrn běhu s jmenovateli (stav: %s):" % summary.get("state", "?"))
+        if summary:
+            counts = summary.get("counts", {})
+            print(f"    Zápasů: 1  |  Běhů pro zápas: {counts.get('runs_for_match', 1)}  |  "
+                  f"Jobů celkem: {counts.get('jobs', 0)}  |  Research úloh: {counts.get('research_tasks', 0)}")
+            for job_type, bucket in (summary.get("jobs_by_type") or {}).items():
+                statuses = ", ".join(f"{s} {c}" for s, c in sorted(bucket["statuses"].items()))
+                print(f"    {job_type:<12} celkem {bucket['total']}: {statuses}")
+            domains = summary.get("domains", {})
+            print(f"    Povinné research domény: {domains.get('required_tasks_successful', 0)}/{domains.get('required_tasks', 0)} splněno "
+                  f"(domén celkem {domains.get('total', 0)})")
+            for domain, bucket in (domains.get("by_domain") or {}).items():
+                statuses = ", ".join(f"{s} {c}" for s, c in sorted(bucket["statuses"].items()))
+                print(f"      {domain:<18} úloh {bucket['total']} (povinných {bucket['required']}): {statuses}")
+            not_ok = summary.get("required_jobs", {}).get("items", [])
+            if not_ok:
+                print("    Povinné joby bez SUCCESS:")
+                for item in not_ok:
+                    note = " (přijato – viz policy research)" if item.get("accepted") else ""
+                    print(f"      {item['job_type']} → {item['status']} (pokusy {item['attempts']}){note}")
+            reason_codes = summary.get("research_reason_codes", [])
+            if reason_codes:
+                print("    Research důvody (reason codes):")
+                for rc in reason_codes:
+                    retriable = "opakovatelný" if rc.get("retriable") else "neopakovatelný"
+                    print(f"      {rc['reason_code']} ({retriable}, stav {rc.get('result_status') or '?'})")
+            unresolved = summary.get("unresolved", {})
+            if unresolved.get("is_unresolved"):
+                print(f"    Běh UNRESOLVED – důvod: {unresolved.get('reason') or 'neuveden'}")
+        else:
+            print("    (Žádné joby.)")
 
-    # Právě pracující worker(y)
-    active = conn.execute(
-        "SELECT job_id, job_type, worker_id, started_at FROM jobs WHERE run_id = ? AND status = 'CLAIMED'",
-        (run_id,)
-    ).fetchall()
-    if active:
-        print("\n  Aktivní worker(y):")
-        for a in active:
-            print(f"    Worker '{a['worker_id']}' zpracovává job {a['job_type']} ({(a['job_id'] or '')[:13]}… od {a['started_at'][:19]})")
+        # Právě pracující worker(y)
+        active = conn.execute(
+            "SELECT job_id, job_type, worker_id, started_at FROM jobs WHERE run_id = ? AND status = 'CLAIMED'",
+            (run_id,)
+        ).fetchall()
+        if active:
+            print("\n  Aktivní worker(y):")
+            for a in active:
+                print(f"    Worker '{a['worker_id']}' zpracovává job {a['job_type']} ({(a['job_id'] or '')[:13]}… od {a['started_at'][:19]})")
 
-    # Poslední chyba a plánovaný retry
-    retry_job = conn.execute(
-        "SELECT job_id, job_type, attempts, max_attempts, next_attempt_at, error_text FROM jobs "
-        "WHERE run_id = ? AND status = 'RETRY' ORDER BY next_attempt_at ASC LIMIT 1",
-        (run_id,)
-    ).fetchone()
-    if retry_job:
-        print("\n  Plánované opakování (RETRY):")
-        print(f"    Job: {retry_job['job_type']} ({(retry_job['job_id'] or '')[:13]}…), Pokus: {retry_job['attempts']}/{retry_job['max_attempts']}")
-        if retry_job['next_attempt_at']:
-            print(f"    Další pokus naplánován na: {retry_job['next_attempt_at']}")
-        if retry_job['error_text']:
-            print(f"    Poslední chyba: {retry_job['error_text']}")
+        # Poslední chyba a plánovaný retry
+        retry_job = conn.execute(
+            "SELECT job_id, job_type, attempts, max_attempts, next_attempt_at, error_text FROM jobs "
+            "WHERE run_id = ? AND status = 'RETRY' ORDER BY next_attempt_at ASC LIMIT 1",
+            (run_id,)
+        ).fetchone()
+        if retry_job:
+            print("\n  Plánované opakování (RETRY):")
+            print(f"    Job: {retry_job['job_type']} ({(retry_job['job_id'] or '')[:13]}…), Pokus: {retry_job['attempts']}/{retry_job['max_attempts']}")
+            if retry_job['next_attempt_at']:
+                print(f"    Další pokus naplánován na: {retry_job['next_attempt_at']}")
+            if retry_job['error_text']:
+                print(f"    Poslední chyba: {retry_job['error_text']}")
 
-    # Detailní přehled jobů
-    detail = conn.execute(
-        "SELECT job_id, job_type, status, worker_id, attempts, max_attempts, next_attempt_at, error_text "
-        "FROM jobs WHERE run_id = ? ORDER BY id", (run_id,)
-    ).fetchall()
-    if detail:
-        print("\n  Detail jobů:")
-        for j in detail[:50]:
-            w_info = f" worker: {j['worker_id']}" if j["worker_id"] else ""
-            retry_info = f" next_retry: {j['next_attempt_at'][:19]}" if j["next_attempt_at"] else ""
-            err_info = f"  ! Chyba: {j['error_text'][:80]}" if j["error_text"] else ""
-            print(f"    [{j['status']:<8}] {j['job_type']:<12} (pokusy: {j['attempts']}/{j['max_attempts']}{w_info}{retry_info}){err_info}")
+        # Detailní přehled jobů
+        detail = conn.execute(
+            "SELECT job_id, job_type, status, worker_id, attempts, max_attempts, next_attempt_at, error_text "
+            "FROM jobs WHERE run_id = ? ORDER BY id", (run_id,)
+        ).fetchall()
+        if detail:
+            print("\n  Detail jobů:")
+            for j in detail[:50]:
+                w_info = f" worker: {j['worker_id']}" if j["worker_id"] else ""
+                retry_info = f" next_retry: {j['next_attempt_at'][:19]}" if j["next_attempt_at"] else ""
+                err_info = f"  ! Chyba: {j['error_text'][:80]}" if j["error_text"] else ""
+                print(f"    [{j['status']:<8}] {j['job_type']:<12} (pokusy: {j['attempts']}/{j['max_attempts']}{w_info}{retry_info}){err_info}")
 
-    conn.close()
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------------------
@@ -786,17 +810,19 @@ def show_all_matches() -> None:
 def list_entered_matches() -> List[sqlite3.Row]:
     """Zápasy zadané uživatelem = zápasy bez uloženého výsledku (importovaná historie se nenabízí)."""
     conn = get_connection()
-    rows = conn.execute("""
-        SELECT m.id, m.status, m.scheduled_at, m.competition,
-               th.name AS home_team, ta.name AS away_team
-        FROM matches m
-        LEFT JOIN teams th ON m.home_team_id = th.id
-        LEFT JOIN teams ta ON m.away_team_id = ta.id
-        WHERE NOT EXISTS (SELECT 1 FROM match_statistics s WHERE s.match_id = m.id
-                          AND s.home_goals IS NOT NULL AND s.away_goals IS NOT NULL)
-        ORDER BY m.scheduled_at, m.id
-    """).fetchall()
-    conn.close()
+    try:
+        rows = conn.execute("""
+            SELECT m.id, m.status, m.scheduled_at, m.competition,
+                   th.name AS home_team, ta.name AS away_team
+            FROM matches m
+            LEFT JOIN teams th ON m.home_team_id = th.id
+            LEFT JOIN teams ta ON m.away_team_id = ta.id
+            WHERE NOT EXISTS (SELECT 1 FROM match_statistics s WHERE s.match_id = m.id
+                              AND s.home_goals IS NOT NULL AND s.away_goals IS NOT NULL)
+            ORDER BY m.scheduled_at, m.id
+        """).fetchall()
+    finally:
+        conn.close()
     return rows
 
 
