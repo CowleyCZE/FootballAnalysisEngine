@@ -68,6 +68,26 @@ class QueryBuilder:
             queries = queries[offset:] + queries[:offset]
         return queries
 
+    def build_fallback_queries(self, task: ResearchTask) -> List[Dict[str, str]]:
+        """Druhá šance při prázdném hledání (EMPTY_SEARCH, běh 18. kola 7. 12. 2026):
+        maximálně jednoduché dotazy "{tým} fotbal" / "{tým} football", které bing
+        nevrátí s 0 výsledky ani při špatné kombinaci klíčových slov. Volá je
+        ResearchEngine jen tehdy, když všechny plánované dotazy vrátily 0 raw výsledků."""
+        queries: List[Dict[str, str]] = []
+        for team in dict.fromkeys([task.home_team or "", task.away_team or ""]):
+            base = self._search_team_name(team)
+            if not base:
+                continue
+            for tpl in ("{t} fotbal", "{t} football"):
+                sanitized = self._sanitize_query(tpl.format(t=base))
+                if sanitized:
+                    queries.append({
+                        "query": sanitized,
+                        "type": "FALLBACK",
+                        "hash": self._hash_query(sanitized),
+                    })
+        return self._deduplicate_queries(queries)[:4]
+
     def _interleave_by_type(self, queries: List[Dict[str, str]], domain_templates: Dict[str, Any]) -> List[Dict[str, str]]:
         """Prokládá skupiny dotazů (round-robin) v pořadí TYPE_ORDER.
 

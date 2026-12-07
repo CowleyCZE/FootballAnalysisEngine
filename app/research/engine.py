@@ -308,6 +308,31 @@ class ResearchEngine:
             metrics.cutoff_filtered_count = search_diag["cutoff_filtered"]
             metrics.identity_filtered_count = search_diag["identity_passed"]
 
+            # Druhá šance při EMPTY_SEARCH (běh 18. kola 7. 12. 2026): když všechny plánované
+            # dotazy vrátily 0 raw výsledků (a žádný neselhál chybou), zkusí se ještě
+            # maximálně jednoduché fallback dotazy "{tým} fotbal" / "{tým} football".
+            if not search_results and first_search_error is None:
+                fallback_queries = self.query_builder.build_fallback_queries(task)
+                if fallback_queries:
+                    fallback_errors: List[Exception] = []
+                    for q, (res, search_err, diag) in zip(fallback_queries, self._search_parallel(task, fallback_queries)):
+                        if diag is not None:
+                            query_diags.append(diag)
+                        if search_err is not None:
+                            fallback_errors.append(search_err)
+                            continue
+                        search_results.extend(res)
+                    metrics.queries_count += len(fallback_queries)
+                    metrics.queries_failed += len(fallback_errors)
+                    search_diag = self._aggregate_search_diagnostics(query_diags)
+                    metrics.raw_results_count = search_diag["raw_results"]
+                    metrics.unique_url_count = search_diag["unique_urls"]
+                    metrics.sport_filtered_count = search_diag["sport_filtered"]
+                    metrics.cutoff_filtered_count = search_diag["cutoff_filtered"]
+                    metrics.identity_filtered_count = search_diag["identity_passed"]
+                    if not search_results and fallback_errors and len(fallback_errors) == len(fallback_queries):
+                        first_search_error = fallback_errors[0]
+
             if first_search_error is not None and not search_results:
                 # všechny dotazy selhaly (SearXNG nedostupný) → skutečné FAILED se jménem výjimky
                 raise first_search_error
