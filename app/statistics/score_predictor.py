@@ -133,6 +133,19 @@ class ExactScorePredictor:
         return {t: (atk[t], dfn[t]) for t in games}
 
     @staticmethod
+    def _scale_grid_sectors(grid: Dict[Tuple[int, int], float], p_home: float, p_draw: float, p_away: float) -> Dict[Tuple[int, int], float]:
+        """Škáluje sektory matice skóre tak, aby jejich součty odpovídaly kalibrovaným 1X2 pravděpodobnostem."""
+        raw_home = sum(v for (h, a), v in grid.items() if h > a)
+        raw_draw = sum(v for (h, a), v in grid.items() if h == a)
+        raw_away = sum(v for (h, a), v in grid.items() if h < a)
+        if min(raw_home, raw_draw, raw_away) <= 0:
+            return grid
+        return {
+            (h, a): (v * p_home / raw_home if h > a else v * p_draw / raw_draw if h == a else v * p_away / raw_away)
+            for (h, a), v in grid.items()
+        }
+
+    @staticmethod
     def _weighted_mean(values: List[float], prior_mean: float = 1.25,
                        prior_weight: float = 1.5,
                        form_decay: Optional[float] = None) -> Optional[float]:
@@ -498,6 +511,11 @@ class ExactScorePredictor:
             }
             p_home, p_draw, p_away = calibrator.calibrate(p_home, p_draw, p_away)
             factors["calibrated"] = True
+            # Matice přesných skóre musí souhlasit s kalibrovanými 1X2 pravděpodobnostmi.
+            scaled = cls._scale_grid_sectors(grid, p_home, p_draw, p_away)
+            if scaled is not grid:
+                grid = scaled
+                factors["score_grid_calibrated"] = True
         favoured = max(("home", p_home), ("draw", p_draw), ("away", p_away), key=lambda item: item[1])[0]
         if cls.OUTCOME_CONSISTENT_TIP:
             in_outcome = {k: v for k, v in grid.items()
