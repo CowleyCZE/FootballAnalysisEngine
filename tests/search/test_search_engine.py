@@ -178,6 +178,25 @@ def test_search_engine_reports_searxng_unresponsive_engines():
     assert any("bing (timeout)" in reason and "brave (429)" in reason for reason in engine.last_diagnostics.drop_reasons)
 
 
+def test_empty_search_without_engine_errors_is_not_reported_as_outage():
+    from app.search.engine import SearchEngine
+    import asyncio
+
+    class LegitimatelyEmptyClient:
+        async def search(self, query, language="all", time_range=None):
+            # Standardni SearXNG JSON odpoved s 0 vysledky: zadna top-level metadata
+            # o enginech ani unresponsive_engines (běh 18. kola 7. 12. 2026).
+            return {"query": query, "results": [], "unresponsive_engines": []}
+
+    engine = SearchEngine(client=LegitimatelyEmptyClient())
+    results = asyncio.run(engine.search(QuerySpec(query="Ban\u00edk Ostrava team news injuries")))
+
+    assert results == []
+    reasons = engine.last_diagnostics.drop_reasons
+    assert any("legitimně prázdná" in r for r in reasons)
+    assert not any("zkontrolujte konfiguraci" in r for r in reasons)
+
+
 def test_relevance_handles_zulu_cutoff_dates():
     from datetime import datetime, timezone
     result = SearchResult(

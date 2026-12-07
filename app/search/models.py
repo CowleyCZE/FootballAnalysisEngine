@@ -49,8 +49,8 @@ class SearchDiagnostics:
                 reasons.append("SearXNG nahlásil neodpovídající enginy: " + "; ".join(details) + ".")
             elif self.engines_used == []:
                 reasons.append(
-                    "SearXNG nevrátil seznam použitých enginů; zkontrolujte konfiguraci "
-                    "instance a její logy."
+                    "SearXNG nehlásil žádný neodpovídající engine – odpověď byla "
+                    "zřejmě legitimně prázdná (dotaz nic nenašel), nikoli chyba instance."
                 )
         else:
             if self.dedup_count < self.normalized_count:
