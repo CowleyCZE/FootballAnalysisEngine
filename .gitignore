@@ -20,6 +20,13 @@ env/
 *.db-wal
 *.sqlite
 *.sqlite.gz
+chance_liga
+
+# Temporary data exports at project root
+/molcup_vysledek.csv
+/xg_alternativni_zdroje.csv
+/zapasy_xg.csv
+/czech_league_xg_dataset.csv
 
 # Secrets & Local Config
 .env

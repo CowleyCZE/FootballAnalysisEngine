@@ -503,12 +503,12 @@ def _run_downloader(script: Path, outdir: Path, timeout: float) -> tuple[int, st
 
 
 def _find_feed_script(name: str) -> Path:
-    """Najde downloader v kořeni projektu nebo v `database/data_csv/` (kde skutečně leží)."""
-    for base in (ROOT, DEFAULT_DATA_DIR):
+    """Najde downloader v kořeni projektu, v `database/data_csv/` (kde skutečně leží) nebo v `scripts/`."""
+    for base in (ROOT, DEFAULT_DATA_DIR, ROOT / "scripts"):
         candidate = base / name
         if candidate.is_file():
             return candidate
-    raise FileNotFoundError(f"Downloader {name} nenalezen v {ROOT} ani {DEFAULT_DATA_DIR}")
+    raise FileNotFoundError(f"Downloader {name} nenalezen v {ROOT}, {DEFAULT_DATA_DIR} ani {ROOT / 'scripts'}")
 
 
 def refresh_stale(db_path: str | Path, *, force: bool = False) -> dict[str, Any]:

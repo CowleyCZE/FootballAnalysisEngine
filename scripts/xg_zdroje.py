@@ -7,8 +7,8 @@ Podporovane zdroje:
 2) FBref (fbref.com) - pres Playwright kvuli 403
 
 Pouziti:
-python xg_zdroje.py --chance-url "https://www.chanceliga.cz/..." --fbref-url "https://fbref.com/..." --fbref-url "https://fbref.com/..."
-python xg_zdroje.py --discover-chance
+python scripts/xg_zdroje.py --chance-url "https://www.chanceliga.cz/..." --fbref-url "https://fbref.com/..." --fbref-url "https://fbref.com/..."
+python scripts/xg_zdroje.py --discover-chance
 """
 
 import argparse
@@ -235,8 +235,8 @@ def main() -> None:
     if not results:
         print("Nebyla zadana zadna URL k testovani.")
         print("Pouziti:")
-        print("python xg_zdroje.py --chance-url '...' --fbref-url '...' --fbref-url '...'")
-        print("python xg_zdroje.py --discover-chance")
+        print("python scripts/xg_zdroje.py --chance-url '...' --fbref-url '...' --fbref-url '...'")
+        print("python scripts/xg_zdroje.py --discover-chance")
         return
 
     save_results(results, args.output)
