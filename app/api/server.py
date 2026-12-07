@@ -8,6 +8,7 @@ from typing import Optional, List, Dict, Any
 from fastapi import FastAPI, HTTPException, Header, Depends, status
 from pydantic import BaseModel, Field
 
+from app.database.config import get_db_path
 from app.orchestrator.orchestrator import MasterOrchestrator, MatchOrchestrator
 from app.orchestrator.models import AnalysisRequest
 from app.orchestrator.match_resolver import parse_to_utc
@@ -24,7 +25,7 @@ app = FastAPI(
 )
 
 
-DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "database", "football.db"))
+DB_PATH = get_db_path()
 
 # Výchozí token ze šablony; server ho nikdy nepřijme (bod 11.1).
 PLACEHOLDER_TOKEN = "change-this-secure-token-in-production"

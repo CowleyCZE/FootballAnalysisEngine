@@ -27,7 +27,7 @@ def add_match_fixture(conn, status="RESOLVED"):
 
 def test_add_match_saves_user_input_as_resolved(tmp_path, monkeypatch):
     db_path = setup_db(tmp_path, monkeypatch)
-    answers = iter(("Sparta Praha", "Slavia Praha", "Chance Liga", "10.11.2026 19:00", ""))
+    answers = iter(("Sparta Praha", "Slavia Praha", "Chance Liga", "10.11.2026 19:00", "", ""))
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
     captured = {}
 
@@ -142,3 +142,17 @@ def test_show_results_reads_ai_and_audit_from_selected_run(tmp_path, monkeypatch
     assert "Výsledek aktuálního běhu" in output
     assert "AUDIT_COMPLETE" in output
     assert "Claim aktuálního běhu" in output
+
+
+def test_add_match_rejects_same_team_for_home_and_away(tmp_path, monkeypatch, capsys):
+    db_path = setup_db(tmp_path, monkeypatch)
+    answers = iter(("Sparta Praha", "Sparta Praha", "Chance Liga", "10.11.2026 19:00", ""))
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
+
+    menu.add_match()
+
+    out = capsys.readouterr().out
+    assert "stejn\u00fd" in out
+    with sqlite3.connect(db_path) as conn:
+        row = conn.execute("SELECT COUNT(*) FROM matches").fetchone()
+    assert row == (0,)

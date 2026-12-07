@@ -4,8 +4,11 @@ import json
 import os
 import sqlite3
 import sys
-from datetime import datetime, timezone
+import textwrap
+from datetime import datetime, timedelta, timezone
 from typing import List, Any, Optional
+
+from app.database.config import get_db_path
 
 
 def _load_local_env() -> None:
@@ -34,7 +37,7 @@ except ImportError:  # Python < 3.9
 from app.orchestrator.orchestrator import MasterOrchestrator
 from app.database.match_cleanup import delete_matches_cascade
 
-DB_PATH = "database/football.db"
+DB_PATH = get_db_path()
 DEFAULT_TZ = "Europe/Prague"
 
 
@@ -181,8 +184,10 @@ def select_match(prompt: str = "Zadejte ID zápasu: ") -> Optional[int]:
         return None
 
 
-def select_run(prompt: str = "Vyberte běh (číslo, Run ID nebo ID zápasu): ") -> Optional[sqlite3.Row]:
-    runs = list_all_pipeline_runs()
+def select_run(prompt: str = "Vyberte běh (číslo, Run ID nebo ID zápasu): ",
+               runs: Optional[List[sqlite3.Row]] = None) -> Optional[sqlite3.Row]:
+    if runs is None:
+        runs = list_all_pipeline_runs()
     if not runs:
         print("  (Žádný zápas nemá spuštěnou analýzu.)")
         return None
@@ -252,6 +257,10 @@ def add_match() -> None:
         cursor = conn.cursor()
         home_id = get_or_create_team(cursor, home)
         away_id = get_or_create_team(cursor, away)
+        if home_id == away_id:
+            conn.rollback()
+            print("  ! Domácí a hostující tým je stejný – zápas nelze uložit.")
+            return
         comp_id = get_or_create_competition(cursor, competition)
 
         cursor.execute("""
@@ -262,6 +271,16 @@ def add_match() -> None:
         conn.commit()
         print(f"\n  ✔ Zápas #{match_id} uložen: "
               f"{home} vs {away} ({competition}), {kickoff_utc.strftime('%Y-%m-%d %H:%M UTC')}")
+        active_workers = conn.execute(
+            "SELECT COUNT(*) FROM workers WHERE status IN ('IDLE', 'BUSY') AND last_heartbeat >= ?",
+            ((datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat(),),
+        ).fetchone()[0]
+        if active_workers == 0:
+            print("  ! Žádný aktivní worker – analýza by čekala ve frontě (spusťte scripts/run_worker.py).")
+        answer = input("  Spustit analýzu hned? [Y/n]: ").strip().lower()
+        if answer in ("n", "no", "ne"):
+            print("  Analýza nespuněna – zápas lze spustit později z menu (volba 6).")
+            return
         print("  Spouštím analýzu.")
         cutoff_utc = datetime.now(timezone.utc)
         try:
@@ -365,6 +384,28 @@ def show_matches_with_analysis() -> None:
 # ---------------------------------------------------------------------------
 # 4. Výsledky analýzy
 # ---------------------------------------------------------------------------
+def _print_analysis_block(title: str, payload: Any, max_chars: int = 4000) -> None:
+    """Vypíše položky analýzy jako přehledné odrážky se zalamováním (místo surového json.dumps)."""
+    print(f"  {title}:")
+    if isinstance(payload, dict):
+        entries = list(payload.items())
+    elif isinstance(payload, (list, tuple)):
+        entries = [("", item) for item in payload]
+    else:
+        entries = [("", payload)]
+    printed = 0
+    for key, value in entries:
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=1)
+        text = " ".join(str(text).split())
+        label = f"{key}: " if key else ""
+        bullet = textwrap.fill(f"{label}{text}", width=100,
+                               initial_indent="    - ", subsequent_indent="      ")
+        if printed + len(bullet) > max_chars:
+            print("    … (výpis zkrácen)")
+            break
+        print(bullet)
+        printed += len(bullet)
+
 
 def show_analysis_results() -> None:
     print("\n=== Výsledky analýzy ===")
@@ -378,7 +419,7 @@ def show_analysis_results() -> None:
         label = f"{r['home_team'] or '?'} vs {r['away_team'] or '?'}"
         print(f"  {idx:<4} #{r['match_id']:<8} {label:<42} {r['run_id']:<30} {r['state']:<13}")
 
-    pipeline = select_run("Vyberte běh (číslo #, Run ID nebo Match ID): ")
+    pipeline = select_run("Vyberte běh (číslo #, Run ID nebo Match ID): ", runs=runs)
     if not pipeline:
         return
 
@@ -413,10 +454,10 @@ def show_analysis_results() -> None:
                         print(f"  Závěr: {conclusion}")
                     teams_analysis = parsed.get("teams") or parsed.get("team_analysis")
                     if teams_analysis:
-                        print(f"  Analýza týmů: {json.dumps(teams_analysis, ensure_ascii=False, indent=2)[:1500]}")
+                        _print_analysis_block("Analýza týmů", teams_analysis)
                     key_factors = parsed.get("key_factors")
                     if key_factors:
-                        print(f"  Klíčové faktory: {json.dumps(key_factors, ensure_ascii=False, indent=2)[:1500]}")
+                        _print_analysis_block("Klíčové faktory", key_factors)
                     if not conclusion and not teams_analysis and not key_factors:
                         print(f"  Odpověď: {json.dumps(parsed, ensure_ascii=False)[:2000]}")
                 else:
@@ -639,7 +680,7 @@ def check_analysis_status() -> None:
         label = f"{r['home_team'] or '?'} vs {r['away_team'] or '?'}"
         print(f"  {idx:<4} #{r['match_id']:<8} {label:<42} {r['run_id']:<30} {r['state']:<13}")
 
-    pipeline = select_run("Vyberte běh (číslo #, Run ID nebo Match ID): ")
+    pipeline = select_run("Vyberte běh (číslo #, Run ID nebo Match ID): ", runs=runs)
     if not pipeline:
         return
 
