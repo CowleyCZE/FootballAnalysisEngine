@@ -102,8 +102,12 @@ def initialize_database(db_path: str) -> None:
 def _initialize_database(db_path: str) -> None:
     schema_path = ROOT / "database" / "schema.sql"
     research_schema_path = ROOT / "database" / "research_schema.sql"
-    with sqlite3.connect(db_path, timeout=30) as conn:
+    conn = sqlite3.connect(db_path, timeout=30)
+    try:
         conn.execute("PRAGMA foreign_keys = ON")
+        # WAL režim stačí nastavit jednou při inicializaci (perzistuje v souboru DB);
+        # běžná spojení tak nemusí získávat write lock jen kvůli této pragmě.
+        conn.execute("PRAGMA journal_mode = WAL")
         _migrate_legacy_schema(conn)
         schema_sql = schema_path.read_text(encoding="utf-8")
         # Old databases may contain duplicate snapshots. Remove duplicates
@@ -132,3 +136,7 @@ def _initialize_database(db_path: str) -> None:
         _deduplicate_statistical_snapshots(conn)
         _migrate_legacy_schema(conn)
         conn.commit()
+    finally:
+        # Zavřením posledního spojení se WAL zcheckpointuje do hlavního souboru DB,
+        # takže schéma je viditelné i pro následná nová spojení.
+        conn.close()

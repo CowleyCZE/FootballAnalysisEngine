@@ -131,17 +131,17 @@ class JobStore:
             self._event(conn, "JOB_CLAIMED", selected["job_id"], worker_id, {"attempt_number": attempt, "capabilities": sorted(caps)})
             return dict(selected) | {"payload": payload, "attempt_number": attempt}
 
-    def finish(self, job_id: str, worker_id: str, success: bool, result: Optional[Any] = None, error: Optional[str] = None, force_fail: bool = False) -> None:
+    def finish(self, job_id: str, worker_id: str, success: bool, result: Optional[Any] = None, error: Optional[str] = None, force_fail: bool = False) -> bool:
         now = self.now()
         with self.connect() as conn:
             row = conn.execute("SELECT status, attempts, max_attempts, result_json, worker_id FROM jobs WHERE job_id=?", (job_id,)).fetchone()
             if not row:
                 raise KeyError(job_id)
             if row["status"] in {"SUCCESS", "FAILED"}:
-                return
+                return False
 
             if row["worker_id"] is not None and worker_id is not None and worker_id != "system" and row["worker_id"] != worker_id:
-                return
+                return False
 
             if success:
                 status, next_attempt = 'SUCCESS', None
@@ -175,6 +175,7 @@ class JobStore:
             )
             conn.execute("UPDATE workers SET status='IDLE', current_job_id=NULL, last_heartbeat=? WHERE worker_id=?", (now, worker_id))
             self._event(conn, "JOB_FINISHED" if status in ('SUCCESS', 'FAILED') else "JOB_RETRY_SCHEDULED", job_id, worker_id, {"status": status, "attempts": int(row["attempts"]), "error": error})
+            return status in ('SUCCESS', 'FAILED')
 
     @staticmethod
     def now() -> str:

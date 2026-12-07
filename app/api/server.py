@@ -32,8 +32,10 @@ PLACEHOLDER_TOKEN = "change-this-secure-token-in-production"
 
 def _connect_db(row_factory: Any = None) -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=30.0)
+    # journal_mode = WAL je perzistovaný při inicializaci DB (app.database.schema);
+    # zde zůstává jen busy_timeout, aby čtecí GET požadavky neblokovaly write lockem.
     conn.execute("PRAGMA busy_timeout = 30000")
-    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA foreign_keys = ON")
     if row_factory is not None:
         conn.row_factory = row_factory
     return conn
@@ -341,14 +343,22 @@ def get_analysis_result(run_id: str, include_historical: bool = False):
                     WHERE c.run_id = ?
                 """, (run_db_id,)).fetchall()
 
-            for cr in claim_rows:
-                ev_rows = conn.execute("""
-                    SELECT e.quoted_text, e.extracted_value, d.url as source_url, d.published_at, d.canonical_url
+            # Všechny důkazy načteny jedním dotazem (místo N+1 per claim) a seskupeny v Pythonu.
+            evidence_by_claim: Dict[int, List[Dict[str, Any]]] = {}
+            if claim_rows:
+                claim_ids = [cr["id"] for cr in claim_rows]
+                placeholders = ",".join("?" for _ in claim_ids)
+                ev_all = conn.execute(f"""
+                    SELECT ce.claim_id, e.quoted_text, e.extracted_value, d.url as source_url, d.published_at, d.canonical_url
                     FROM claim_evidence ce
                     JOIN evidence e ON e.id = ce.evidence_id
                     JOIN documents d ON d.id = e.document_id
-                    WHERE ce.claim_id = ?
-                """, (cr["id"],)).fetchall()
+                    WHERE ce.claim_id IN ({placeholders})
+                """, claim_ids).fetchall()
+                for ev in ev_all:
+                    evidence_by_claim.setdefault(ev["claim_id"], []).append({k: ev[k] for k in ev.keys() if k != "claim_id"})
+
+            for cr in claim_rows:
                 is_archived = (cr["run_id"] != run_db_id)
                 claims.append({
                     "claim_id": cr["id"],
@@ -359,7 +369,7 @@ def get_analysis_result(run_id: str, include_historical: bool = False):
                     "confidence": cr["confidence"],
                     "valid_from": cr["valid_from"],
                     "archived": is_archived,
-                    "evidence": [dict(ev) for ev in ev_rows],
+                    "evidence": evidence_by_claim.get(cr["id"], []),
                 })
 
         ai_job = conn.execute("SELECT result_json FROM jobs WHERE run_id = ? AND job_type = 'AI_ANALYSIS' AND status = 'SUCCESS' ORDER BY id DESC LIMIT 1", (run_id,)).fetchone()
@@ -478,26 +488,31 @@ def job_result(job_id: str, data: JobResult):
         assigned_worker = job_row[0]
         if assigned_worker is not None and assigned_worker != data.worker_id:
             raise HTTPException(status_code=403, detail=f"Job {job_id} was assigned to worker {assigned_worker}, not {data.worker_id}")
+        already_finished = job_row[1] in ("SUCCESS", "FAILED")
     finally:
         conn.close()
+
+    if already_finished:
+        return {"status": "already_finished", "job_id": job_id}
 
     status_mapped = data.status.upper()
     res_data = data.result if data.result is not None else data.result_json
 
     if status_mapped == "SUCCESS":
-        queue.update_job_status(job_id, "SUCCESS", result=res_data, worker_id=data.worker_id)
+        transitioned = queue.update_job_status(job_id, "SUCCESS", result=res_data, worker_id=data.worker_id)
     else:
-        queue.update_job_status(job_id, "FAILED", error=data.error, worker_id=data.worker_id)
+        transitioned = queue.update_job_status(job_id, "FAILED", error=data.error, worker_id=data.worker_id)
 
-    # Autonomní posun pipeline
-    run_id = None
-    with queue.store.connect() as conn:
-        row = conn.execute("SELECT run_id FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
-        if row and row["run_id"]:
-            run_id = row["run_id"]
+    # Autonomní posun pipeline jen při skutečném přechodu do finálního stavu.
+    if transitioned:
+        run_id = None
+        with queue.store.connect() as conn:
+            row = conn.execute("SELECT run_id FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            if row and row["run_id"]:
+                run_id = row["run_id"]
 
-    if run_id:
-        master = MasterOrchestrator(db_path=DB_PATH)
-        master.advance_run(run_id)
+        if run_id:
+            master = MasterOrchestrator(db_path=DB_PATH)
+            master.advance_run(run_id)
 
     return {"status": "ok", "job_id": job_id}
