@@ -146,12 +146,17 @@ class ExactScorePredictor:
     @classmethod
     def _team_value(cls, row: Mapping[str, Any], team_id: int,
                     ratings: Optional[Mapping[int, Tuple[float, float]]] = None,
-                    xg_weight: Optional[float] = None) -> Tuple[float, float]:
+                    xg_weight: Optional[float] = None) -> Optional[Tuple[float, float]]:
         is_home = int(row["home_team_id"]) == int(team_id)
         goals = row.get("home_goals" if is_home else "away_goals")
         against = row.get("away_goals" if is_home else "home_goals")
         xg = row.get("home_xg" if is_home else "away_xg")
         xga = row.get("home_xga" if is_home else "away_xga")
+        # Neodehraný či odložený zápas bez gólů i xG nelze použít – jinak by float(None) spadl.
+        if goals is None and xg is None:
+            return None
+        if against is None and xga is None:
+            return None
         # Blend observed goals with xG, but use the available series when one is absent.
         xg_w = cls.XG_WEIGHT if xg_weight is None else xg_weight
         goal_weight = 1.0 - xg_w
@@ -204,24 +209,28 @@ class ExactScorePredictor:
                     xg_weight: Optional[float] = None) -> Optional[Tuple[float, float, int, bool]]:
         rows = cls._chronological(rows)
         all_rows = [r for r in rows if int(r.get("home_team_id")) == team_id or int(r.get("away_team_id")) == team_id]
-        venue_rows = [r for r in all_rows if (venue == "home" and int(r.get("home_team_id")) == team_id) or (venue == "away" and int(r.get("away_team_id")) == team_id)]
         if not all_rows:
             return None
         pw = cls.PRIOR_WEIGHT if prior_weight is None else prior_weight
-        all_values = [cls._team_value(r, team_id, ratings, xg_weight=xg_weight) for r in all_rows]
+        # Neodehrané zápasy (bez gólů i xG) se striktně vyřadí, aby neporušily vážený průměr.
+        all_values = [v for v in (cls._team_value(r, team_id, ratings, xg_weight=xg_weight) for r in all_rows) if v is not None]
+        if not all_values:
+            return None
         all_attack = cls._weighted_mean([v[0] for v in all_values], prior_mean, pw, form_decay=form_decay)
         all_defence = cls._weighted_mean([v[1] for v in all_values], prior_mean, pw, form_decay=form_decay)
         # Venue split is useful only with enough observations; otherwise shrink toward all matches.
-        split_used = len(venue_rows) >= 3
+        usable_venue = [r for r in all_rows if (venue == "home" and int(r.get("home_team_id")) == team_id) or (venue == "away" and int(r.get("away_team_id")) == team_id)]
+        usable_venue = [r for r in usable_venue if cls._team_value(r, team_id, ratings, xg_weight=xg_weight) is not None]
+        split_used = len(usable_venue) >= 3
         if split_used:
-            split_values = [cls._team_value(r, team_id, ratings, xg_weight=xg_weight) for r in venue_rows]
+            split_values = [cls._team_value(r, team_id, ratings, xg_weight=xg_weight) for r in usable_venue]
             split_attack = cls._weighted_mean([v[0] for v in split_values], prior_mean, pw, form_decay=form_decay)
             split_defence = cls._weighted_mean([v[1] for v in split_values], prior_mean, pw, form_decay=form_decay)
             attack = 0.70 * split_attack + 0.30 * all_attack
             defence = 0.70 * split_defence + 0.30 * all_defence
         else:
             attack, defence = all_attack, all_defence
-        return attack, defence, len(all_rows), split_used
+        return attack, defence, len(all_values), split_used
 
     @classmethod
     def predict(

@@ -146,12 +146,20 @@ def notebook_worker_heartbeat():
     }
 
 
+def _searxng_timeout(default: float = 30.0) -> float:
+    try:
+        value = float(os.getenv("SEARXNG_TIMEOUT", str(default)))
+        return value if value > 0 else default
+    except (TypeError, ValueError):
+        return default
+
+
 @app.post("/api/internal/search", dependencies=[Depends(verify_api_auth)])
 async def internal_search(req: SearchInternalRequest):
     """Interní vyhledávací proxy endpoint pro odlehčené Note 9 workery."""
     client = SearXNGClient(
         base_url=os.getenv("SEARXNG_URL") or None,
-        timeout=float(os.getenv("SEARXNG_TIMEOUT", "30")),
+        timeout=_searxng_timeout(),
     )
     engine = SearchEngine(client=client)
     spec = QuerySpec(
@@ -161,7 +169,10 @@ async def internal_search(req: SearchInternalRequest):
         time_range=req.time_range,
         reason=req.reason,
     )
-    cutoff = datetime.fromisoformat(req.data_cutoff_at.replace("Z", "+00:00")) if req.data_cutoff_at else None
+    try:
+        cutoff = datetime.fromisoformat(req.data_cutoff_at.replace("Z", "+00:00")) if req.data_cutoff_at else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid data_cutoff_at ISO timestamp")
     results = await engine.search(
         query=spec,
         team=req.team,
