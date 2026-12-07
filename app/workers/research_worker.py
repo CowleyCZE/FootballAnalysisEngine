@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import os
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -25,6 +27,42 @@ class _CrawlerAdapter:
 
 def _serialize_claim(claim: Any) -> Dict[str, Any]:
     return {"claim_id": claim.claim_id, "subject": claim.subject, "predicate": claim.predicate, "object": claim.object_value, "normalized_value": claim.normalized_value, "confidence": claim.confidence, "status": claim.status.value if hasattr(claim.status, "value") else str(claim.status), "source_date": claim.source_date.isoformat() if claim.source_date else None, "evidence": [{"document_id": ev.document_id, "source_url": ev.source_url, "text_fragment": ev.text_fragment, "published_at": ev.published_at.isoformat() if ev.published_at else None} for ev in claim.evidence_list]}
+
+
+# Jednorázový preflight na proces: revertovaná konfigurace SearXNG (aktivní duckduckgo/yahoo,
+# chybějící bing/wikipedia) se projeví jako hromadné FAILED (CAPTCHA/Suspended) — varování
+# nasměruje obsluhu přímo na konfigurační skript.
+_ENGINE_PREFLIGHT_STATE = {"checked": False}
+
+
+def _warn_on_searxng_engines(engine) -> None:
+    if _ENGINE_PREFLIGHT_STATE["checked"]:
+        return
+    if os.getenv("FAE_RESEARCH_ENGINE_PREFLIGHT", "1").strip().lower() in {"0", "false", "no"}:
+        _ENGINE_PREFLIGHT_STATE["checked"] = True
+        return
+    _ENGINE_PREFLIGHT_STATE["checked"] = True
+    client = getattr(getattr(getattr(engine, "search_adapter", None), "search_engine", None), "client", None)
+    if client is None or not hasattr(client, "engines_availability"):
+        return
+    try:
+        report = asyncio.run(client.engines_availability())
+    except Exception:
+        return
+    log = logging.getLogger(__name__)
+    if not report.get("available"):
+        log.warning("SearXNG není dostupný (%s); research úlohy budou končit NO_RESULT/FAILED.", report.get("error"))
+        return
+    enabled = set(report.get("enabled_engines") or [])
+    blocked = sorted(enabled & {"duckduckgo", "yahoo"})
+    missing = sorted({"bing", "wikipedia"} - enabled)
+    if blocked or missing:
+        log.warning(
+            "SearXNG enginy neodpovídají ověřené konfiguraci (enabled=%s, blokované=%s, chybí=%s). "
+            "Spusťte scripts/configure_searxng.py a restartujte SearXNG kontejner, "
+            "jinak hrozí hromadné FAILED úlohy (CAPTCHA/Suspended).",
+            sorted(enabled), blocked, missing,
+        )
 
 
 class ResearchWorker:
@@ -226,6 +264,7 @@ class ResearchWorker:
                 avoid_sources=[str(s) for s in (payload.get("avoid_sources") or [])],
             )
 
+            _warn_on_searxng_engines(self.engine)
             result = self.engine.execute(task)
             status = result.status.value if isinstance(result.status, ResearchStatus) else str(result.status)
             claims: List[Dict[str, Any]] = [_serialize_claim(claim) for claim in result.claims]

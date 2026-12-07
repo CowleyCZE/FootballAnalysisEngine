@@ -16,6 +16,26 @@ BLOCKED_DOMAIN_MARKERS = (
     "four-elements-trainer",
 )
 
+# Markery anti-bot/CAPTCHA stránek, které SearXNG (nebo enginy) vrací místo JSON výsledků.
+ANTIBOT_BODY_MARKERS = (
+    "captcha", "cf-chl", "cf-browser-verification", "cloudflare", "just a moment",
+    "attention required", "captcha-delivery", "datadome", "perimeterx", "px-captcha",
+)
+
+
+class SearXNGResponseError(RuntimeError):
+    """SearXNG vrátil odpověď, která není očekávaný JSON (např. CAPTCHA/anti-bot stránka).
+
+    Dědí od RuntimeError kvůli zpětné kompatibilitě volajícího kódu; navíc nese
+    HTTP status a content-type, aby se blokace enginů dala odlišit od výpadku.
+    """
+
+    def __init__(self, message: str, status_code: int = 0, content_type: str = "", antibot: bool = False):
+        super().__init__(message)
+        self.status_code = status_code
+        self.content_type = content_type
+        self.antibot = antibot
+
 
 def filter_blocked_results(results: list) -> list:
     kept = []
@@ -101,6 +121,17 @@ class SearXNGClient:
             info["last_error"] = text
             info["last_seen_at"] = seen_at
 
+    @staticmethod
+    def _is_transient_search_error(exc: Exception) -> bool:
+        if isinstance(exc, SearXNGResponseError):
+            return True
+        if isinstance(exc, httpx.TransportError):
+            return True
+        if isinstance(exc, httpx.HTTPStatusError):
+            status = exc.response.status_code if exc.response is not None else 0
+            return status >= 500 or status == 429
+        return False
+
     def availability_report(self) -> dict[str, Any]:
         """Souhrn mereni: latence, pocty dotazu a chyby enginu (pro dolozeni pred zmenou limiteru)."""
         return {
@@ -136,8 +167,17 @@ class SearXNGClient:
             try:
                 payload = response.json()
             except ValueError as exc:
-                raise RuntimeError(
-                    f"SearXNG returned invalid JSON (HTTP {response.status_code})"
+                content_type = ""
+                try:
+                    content_type = str(response.headers.get("content-type", ""))
+                except AttributeError:
+                    pass
+                body_sample = str(getattr(response, "text", "") or "")[:4096].lower()
+                antibot = any(marker in body_sample for marker in ANTIBOT_BODY_MARKERS)
+                hint = " (anti-bot/CAPTCHA page)" if antibot else ""
+                raise SearXNGResponseError(
+                    f"SearXNG returned invalid JSON (HTTP {response.status_code}, "
+                    f"content-type={content_type or 'unknown'}){hint}"
                 ) from exc
             if not isinstance(payload, dict) or not isinstance(payload.get("results", []), list):
                 raise RuntimeError("SearXNG returned an unexpected JSON response")
@@ -164,7 +204,17 @@ class SearXNGClient:
             lock_file = None
         started = time.perf_counter()
         try:
-            payload = await self._search_once(params)
+            try:
+                payload = await self._search_once(params)
+            except Exception as exc:
+                # Přechodné chyby (výpadok sítě, 5xx/429, CAPTCHA stránka místo JSON)
+                # dostanou stejný omezený backoff a retry jako prázdná odpověď s unresponsive enginy.
+                if self.max_transient_retries <= 0 or not self._is_transient_search_error(exc):
+                    raise
+                self.metrics["transient_retries"] += 1
+                if self.retry_backoff_seconds > 0:
+                    await asyncio.sleep(self.retry_backoff_seconds)
+                payload = await self._search_once(params)
             self._record_unresponsive_engines(payload)
             # Docasny vypadek vsech enginu (0 vysledku + unresponsive): jeden omezeny backoff a opakovany dotaz.
             if not payload["results"] and payload.get("unresponsive_engines") and self.max_transient_retries > 0:

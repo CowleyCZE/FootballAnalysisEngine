@@ -15,6 +15,7 @@ from app.research.source_policy import SourcePolicy
 from app.research.source_selector import SourceSelector
 from app.research.search_adapter import SearchAdapter
 from app.search.models import SearchResult
+from app.search.searxng_client import SearXNGResponseError
 from app.research.document_processor import DocumentProcessor
 from app.research.evidence_extractor import EvidenceExtractor
 from app.research.team_mention import filter_by_team_mention
@@ -60,6 +61,13 @@ class _InjectedSearchAdapter:
                 )
             )
         return normalized
+
+
+# Doporučení pro obsluhu, když selže SearXNG (blokace enginů, revertovaná konfigurace).
+_SEARXNG_CONFIG_HINT = (
+    "zkontrolujte konfiguraci SearXNG (scripts/configure_searxng.py, "
+    "očekáváno bing + wikipedia, duckduckgo/yahoo zakázané) a restartujte SearXNG kontejner"
+)
 
 
 class ResearchEngine:
@@ -267,11 +275,16 @@ class ResearchEngine:
 
             failed_queries = 0
             query_diags = []
+            unresponsive_notes: List[str] = []
 
             for q, (res, search_err, diag) in zip(planned_queries, self._search_parallel(task, planned_queries)):
                 query_diags.append(diag)
                 if diag and hasattr(diag, "drop_reasons") and diag.drop_reasons:
                     diag_warnings.extend(diag.drop_reasons)
+                for note in (getattr(diag, "engine_errors", None) or []) if diag else []:
+                    note_text = str(note).split("?", 1)[0][:180]
+                    if note_text and note_text not in unresponsive_notes:
+                        unresponsive_notes.append(note_text)
 
                 try:
                     self.repository.save_query(session_id, q["query"], q["type"], q["hash"], len(res) if res else 0)
@@ -451,6 +464,13 @@ class ResearchEngine:
             # Běh M976: 8× FAILED s prázdnou chybou (výjimka s prázdným `str(e)`, nic v logu) → vždy typ výjimky + traceback.
             logging.getLogger(__name__).exception("Research %s (task %s) selhal", task.domain, task.task_id)
             detail = f"{type(e).__name__}: {e}".rstrip(": ")
+            hint_parts: List[str] = []
+            if unresponsive_notes:
+                hint_parts.append("neodpovídající enginy: " + ", ".join(unresponsive_notes[:4]))
+            if isinstance(e, SearXNGResponseError) or unresponsive_notes:
+                hint_parts.append(_SEARXNG_CONFIG_HINT)
+            if hint_parts:
+                detail = f"{detail}; {'; '.join(hint_parts)}"
             self.repository.complete_execution(exec_id, "FAILED", detail)
             metrics.duration_ms = int((time.time() - start_time) * 1000)
             reason = ResearchReason.ENGINE_OUTAGE if (first_search_error is not None or failed_queries) else None
