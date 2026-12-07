@@ -1,0 +1,378 @@
+{
+  "generated_at": "2026-12-07T22:37:14+00:00",
+  "model_version": "poisson-dc-context-v7",
+  "competition": "Chance Liga",
+  "matches_evaluated": 654,
+  "default_params": {
+    "n": 654,
+    "accuracy_1x2": 0.5245,
+    "baseline_accuracy_home_always": 0.4557,
+    "brier": 0.6006,
+    "baseline_brier": 0.64153,
+    "brier_skill": 0.06379,
+    "log_loss": 1.01551,
+    "exact_score_hit": 0.1116,
+    "goals_mae": 0.9772,
+    "outcome_frequencies": {
+      "home": 0.4557,
+      "draw": 0.2355,
+      "away": 0.3089
+    }
+  },
+  "walk_forward": {
+    "cutoff": "kickoff (predikce jen z dat před výkopem)",
+    "split_fractions": {
+      "dev": 0.56,
+      "valid": 0.14
+    },
+    "n_total": 654,
+    "n_dev": 366,
+    "n_valid": 91,
+    "n_test": 197,
+    "periods": {
+      "dev": {
+        "n": 366,
+        "from": "2018-08-24T12:00:00+00:00",
+        "to": "2021-01-27T12:00:00+00:00"
+      },
+      "valid": {
+        "n": 91,
+        "from": "2021-01-30T12:00:00+00:00",
+        "to": "2021-04-17T12:00:00+00:00"
+      },
+      "test": {
+        "n": 197,
+        "from": "2021-04-17T12:00:00+00:00",
+        "to": "2026-12-06T17:00:00+00:00"
+      }
+    },
+    "model": {
+      "dev": {
+        "n": 366,
+        "accuracy_1x2": 0.5055,
+        "baseline_accuracy_home_always": 0.5,
+        "brier": 0.60361,
+        "baseline_brier": 0.62228,
+        "brier_skill": 0.03,
+        "log_loss": 1.02601,
+        "exact_score_hit": 0.0984,
+        "goals_mae": 0.9846,
+        "outcome_frequencies": {
+          "home": 0.5,
+          "draw": 0.2131,
+          "away": 0.2869
+        }
+      },
+      "valid": {
+        "n": 91,
+        "accuracy_1x2": 0.5055,
+        "baseline_accuracy_home_always": 0.4176,
+        "brier": 0.60578,
+        "baseline_brier": 0.65596,
+        "brier_skill": 0.0765,
+        "log_loss": 1.02513,
+        "exact_score_hit": 0.1319,
+        "goals_mae": 0.9098,
+        "outcome_frequencies": {
+          "home": 0.4176,
+          "draw": 0.2967,
+          "away": 0.2857
+        }
+      },
+      "test": {
+        "n": 197,
+        "accuracy_1x2": 0.5685,
+        "baseline_accuracy_home_always": 0.3909,
+        "brier": 0.59262,
+        "baseline_brier": 0.65547,
+        "brier_skill": 0.09587,
+        "log_loss": 0.99155,
+        "exact_score_hit": 0.1269,
+        "goals_mae": 0.9944,
+        "outcome_frequencies": {
+          "home": 0.3909,
+          "draw": 0.2487,
+          "away": 0.3604
+        }
+      }
+    },
+    "baseline_expanding_league": {
+      "n": 197,
+      "accuracy_1x2": 0.3503,
+      "brier": 0.68022,
+      "log_loss": 1.37054
+    },
+    "calibration_test": {
+      "home": [
+        {
+          "bin": 0,
+          "n": 6,
+          "mean_predicted": 0.0657,
+          "empirical_rate": 0.1667
+        },
+        {
+          "bin": 1,
+          "n": 30,
+          "mean_predicted": 0.1517,
+          "empirical_rate": 0.0667
+        },
+        {
+          "bin": 2,
+          "n": 34,
+          "mean_predicted": 0.2496,
+          "empirical_rate": 0.2353
+        },
+        {
+          "bin": 3,
+          "n": 34,
+          "mean_predicted": 0.3458,
+          "empirical_rate": 0.2647
+        },
+        {
+          "bin": 4,
+          "n": 30,
+          "mean_predicted": 0.4387,
+          "empirical_rate": 0.6333
+        },
+        {
+          "bin": 5,
+          "n": 31,
+          "mean_predicted": 0.5474,
+          "empirical_rate": 0.6452
+        },
+        {
+          "bin": 6,
+          "n": 16,
+          "mean_predicted": 0.6504,
+          "empirical_rate": 0.375
+        },
+        {
+          "bin": 7,
+          "n": 7,
+          "mean_predicted": 0.7282,
+          "empirical_rate": 0.5714
+        },
+        {
+          "bin": 8,
+          "n": 6,
+          "mean_predicted": 0.8508,
+          "empirical_rate": 1.0
+        },
+        {
+          "bin": 9,
+          "n": 3,
+          "mean_predicted": 0.9335,
+          "empirical_rate": 0.6667
+        }
+      ],
+      "draw": [
+        {
+          "bin": 0,
+          "n": 8,
+          "mean_predicted": 0.0769,
+          "empirical_rate": 0.125
+        },
+        {
+          "bin": 1,
+          "n": 29,
+          "mean_predicted": 0.172,
+          "empirical_rate": 0.3448
+        },
+        {
+          "bin": 2,
+          "n": 124,
+          "mean_predicted": 0.2526,
+          "empirical_rate": 0.2339
+        },
+        {
+          "bin": 3,
+          "n": 35,
+          "mean_predicted": 0.3237,
+          "empirical_rate": 0.2571
+        },
+        {
+          "bin": 4,
+          "n": 1,
+          "mean_predicted": 0.4488,
+          "empirical_rate": 0.0
+        }
+      ],
+      "away": [
+        {
+          "bin": 0,
+          "n": 12,
+          "mean_predicted": 0.0483,
+          "empirical_rate": 0.0
+        },
+        {
+          "bin": 1,
+          "n": 35,
+          "mean_predicted": 0.1535,
+          "empirical_rate": 0.1143
+        },
+        {
+          "bin": 2,
+          "n": 37,
+          "mean_predicted": 0.2528,
+          "empirical_rate": 0.2973
+        },
+        {
+          "bin": 3,
+          "n": 36,
+          "mean_predicted": 0.344,
+          "empirical_rate": 0.3611
+        },
+        {
+          "bin": 4,
+          "n": 35,
+          "mean_predicted": 0.4547,
+          "empirical_rate": 0.4857
+        },
+        {
+          "bin": 5,
+          "n": 21,
+          "mean_predicted": 0.542,
+          "empirical_rate": 0.6667
+        },
+        {
+          "bin": 6,
+          "n": 11,
+          "mean_predicted": 0.6317,
+          "empirical_rate": 0.7273
+        },
+        {
+          "bin": 7,
+          "n": 8,
+          "mean_predicted": 0.7366,
+          "empirical_rate": 0.375
+        },
+        {
+          "bin": 8,
+          "n": 2,
+          "mean_predicted": 0.8734,
+          "empirical_rate": 0.5
+        }
+      ]
+    },
+    "uncertainty_test": {
+      "n": 197,
+      "n_bootstrap": 500,
+      "seed": 20260101,
+      "brier_ci95": [
+        0.54485,
+        0.63993
+      ],
+      "log_loss_ci95": [
+        0.92048,
+        1.06214
+      ],
+      "accuracy_1x2_ci95": [
+        0.49746,
+        0.63959
+      ]
+    },
+    "per_season": {
+      "2018/19": {
+        "n": 237,
+        "accuracy_1x2": 0.4937,
+        "baseline_accuracy_home_always": 0.5359,
+        "brier": 0.61548,
+        "baseline_brier": 0.60386,
+        "brier_skill": -0.01925,
+        "log_loss": 1.04147,
+        "exact_score_hit": 0.097,
+        "goals_mae": 1.0014,
+        "outcome_frequencies": {
+          "home": 0.5359,
+          "draw": 0.2068,
+          "away": 0.2574
+        }
+      },
+      "2020/21": {
+        "n": 291,
+        "accuracy_1x2": 0.5292,
+        "baseline_accuracy_home_always": 0.4124,
+        "brier": 0.58962,
+        "baseline_brier": 0.65516,
+        "brier_skill": 0.10004,
+        "log_loss": 1.00346,
+        "exact_score_hit": 0.1065,
+        "goals_mae": 0.9501,
+        "outcome_frequencies": {
+          "home": 0.4124,
+          "draw": 0.2612,
+          "away": 0.3265
+        }
+      },
+      "2026-2027": {
+        "n": 126,
+        "accuracy_1x2": 0.5714,
+        "baseline_accuracy_home_always": 0.4048,
+        "brier": 0.59797,
+        "baseline_brier": 0.64991,
+        "brier_skill": 0.07991,
+        "log_loss": 0.99451,
+        "exact_score_hit": 0.1508,
+        "goals_mae": 0.9939,
+        "outcome_frequencies": {
+          "home": 0.4048,
+          "draw": 0.2302,
+          "away": 0.3651
+        }
+      }
+    },
+    "odds_baseline": {
+      "available": false,
+      "note": "Historické kurzy nejsou v DB – kurzový baseline se nečíslová."
+    },
+    "tuned_test": {
+      "n": 197,
+      "accuracy_1x2": 0.5635,
+      "baseline_accuracy_home_always": 0.3909,
+      "brier": 0.59463,
+      "baseline_brier": 0.65547,
+      "brier_skill": 0.09281,
+      "log_loss": 0.99668,
+      "exact_score_hit": 0.132,
+      "goals_mae": 1.0068,
+      "outcome_frequencies": {
+        "home": 0.3909,
+        "draw": 0.2487,
+        "away": 0.3604
+      }
+    }
+  },
+  "live_feedback": {
+    "count": 19,
+    "accuracy_1x2": 0.631578947368421,
+    "brier": 0.5442524782818947,
+    "exact_score_hit": 0.15789473684210525,
+    "goals_mae": 0.9188684210526317
+  },
+  "retune_hint": {
+    "recommended": false,
+    "tuned_on": 609,
+    "new_matches": 45,
+    "note": "45 nových zápasů od posledního ladnění (limit 50)."
+  },
+  "calibration_fit": {
+    "n_total": 0,
+    "n_fit": 0,
+    "n_valid": 0,
+    "periods": {
+      "fit": {
+        "n": 0,
+        "from": null,
+        "to": null
+      },
+      "valid": {
+        "n": 0,
+        "from": null,
+        "to": null
+      }
+    },
+    "confirmed": false,
+    "params": null,
+    "note": "Málo out-of-sample predikcí (fit 0, validace 0) – kalibrátor se nezapíše."
+  }
+}
