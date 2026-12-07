@@ -459,7 +459,8 @@ class ExactScorePredictor:
         rivalry = cls._bounded(match_context.get("rivalry"), 0.0, 1.0, 0.0)
         style = cls._bounded(match_context.get("style_goal_factor"), 0.85, 1.15, 1.0)
         context_goal_factor = (1.0 - 0.08 * rivalry) * style
-        home_adv = cfg["HOME_ADV_SPLIT"] if (home_split and away_split) else cfg["HOME_ADV_NO_SPLIT"]
+        # Venue split je zabudovaný už v ratech kteréhokoli týmu – plná domácí výhoda jen bez splitu (jinak dvojité započtení).
+        home_adv = cfg["HOME_ADV_SPLIT"] if (home_split or away_split) else cfg["HOME_ADV_NO_SPLIT"]
         lam_home = (home_attack * away_defence / league_mean) * home_adv * context_goal_factor
         lam_away = (away_attack * home_defence / league_mean) * context_goal_factor
         lam_home = max(0.05, min(5.0, lam_home))
