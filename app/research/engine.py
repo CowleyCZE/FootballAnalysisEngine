@@ -321,6 +321,8 @@ class ResearchEngine:
                         task.task_id, task.domain, len(fallback_queries),
                     )
                     fallback_errors: List[Exception] = []
+                    fallback_raw = 0
+                    fallback_dropped = 0
                     for q, (res, search_err, diag) in zip(fallback_queries, self._search_parallel(task, fallback_queries)):
                         if diag is not None:
                             query_diags.append(diag)
@@ -335,6 +337,9 @@ class ResearchEngine:
                         if search_err is not None:
                             fallback_errors.append(search_err)
                             continue
+                        if diag is not None:
+                            fallback_raw += getattr(diag, "raw_count", 0) or 0
+                        fallback_dropped += (getattr(diag, "raw_count", 0) or 0) - (getattr(diag, "final_count", 0) or 0)
                         search_results.extend(res)
                     metrics.queries_count += len(fallback_queries)
                     metrics.queries_failed += len(fallback_errors)
@@ -347,8 +352,8 @@ class ResearchEngine:
                     if not search_results and fallback_errors and len(fallback_errors) == len(fallback_queries):
                         first_search_error = first_search_error or fallback_errors[0]
                     logging.getLogger(__name__).info(
-                        "Fallback: task %s - vysledek po fallbacku: %d vysledku, %d chybejicich dotazu",
-                        task.task_id, len(search_results), len(fallback_errors),
+                        "Fallback: task %s - raw=%d, vyrazeno filtry=%d, pouzito=%d, chybne dotazy=%d",
+                        task.task_id, fallback_raw, fallback_dropped, len(search_results), len(fallback_errors),
                     )
 
             if first_search_error is not None and not search_results:
