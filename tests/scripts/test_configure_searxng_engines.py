@@ -36,7 +36,8 @@ def test_default_engines_unchanged(tmp_path, monkeypatch):
     engines = {e["name"]: e["disabled"] for e in data["engines"]}
     assert set(engines) == {"yahoo", "duckduckgo", "bing", "wikipedia"}
     assert engines["bing"] is False and engines["wikipedia"] is False
-    assert engines["yahoo"] is True and engines["duckduckgo"] is True
+    # Volba A1 (9. 12. 2026): ddg je po oživení výchozím aktivním enginem, jen yahoo zůstává zakázané.
+    assert engines["duckduckgo"] is False and engines["yahoo"] is True
 
 
 def test_env_override_enables_selected_engines(tmp_path, monkeypatch):

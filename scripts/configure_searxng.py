@@ -19,7 +19,10 @@ TARGET = (
 )
 TEMPLATE = ROOT / "services/searxng/core-config/settings.yml"
 SEARCH_ENGINES = ("yahoo", "duckduckgo", "bing", "wikipedia")  # mojeek/startpage: nejsou v obrazu SearXNG; seznam/yep: timeouty/403, brave: 429
-DISABLED_ENGINES = ("yahoo", "duckduckgo")  # trvale selhavaji (100 % na 15 dotazech 6. 12. 2026), viz opravy-todo.md bod 25
+# Rozhodnutí uživatele 9. 12. 2026 (volba A1): výchozí aktivní set duckduckgo+bing+wikipedia;
+# ddg blokace z 6. 12. byla dočasná — 9. 12. vrací relevantní výsledky (docs/cli_report_2026-12-09b.md),
+# bing odpovídá prázdně, ale neničí výsledky (krátké timeouty); jiný set lze zvolit přes FAE_SEARXNG_ENGINES.
+DISABLED_ENGINES = ("yahoo",)
 
 
 def _engine_selection() -> tuple:
