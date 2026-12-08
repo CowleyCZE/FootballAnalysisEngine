@@ -34,6 +34,7 @@ def _engine_selection() -> tuple:
 
 
 def main() -> None:
+    engines, disabled_engines = _engine_selection()
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     try:
         source_text = TARGET.read_text(encoding="utf-8") if TARGET.exists() else TEMPLATE.read_text(encoding="utf-8")
@@ -51,7 +52,7 @@ def main() -> None:
     if not isinstance(engine_defaults, dict):
         engine_defaults = {}
         defaults["engines"] = engine_defaults
-    engine_defaults["keep_only"] = list(SEARCH_ENGINES)
+    engine_defaults["keep_only"] = list(engines)
     config["use_default_settings"] = defaults
 
     server = config.setdefault("server", {})
@@ -62,7 +63,6 @@ def main() -> None:
     # because SearXNG runs as a different UID and owns the mounted file.
     server["secret_key"] = "managed-by-SEARXNG_SECRET-environment"
 
-    engines, disabled_engines = _engine_selection()
     config["engines"] = [{"name": name, "disabled": name in disabled_engines} for name in engines]
     # Krátké timeouty: jeden mrtvý engine nesmí zdržet celý dotaz.
     config["outgoing"] = {"request_timeout": 6.0, "max_request_timeout": 10.0}

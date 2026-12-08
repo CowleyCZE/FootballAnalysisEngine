@@ -48,6 +48,9 @@ def test_env_override_enables_selected_engines(tmp_path, monkeypatch):
     engines = {e["name"]: e["disabled"] for e in data["engines"]}
     assert set(engines) == {"google", "bing", "wikipedia"}
     assert all(disabled is False for disabled in engines.values())
+    # keep_only musí sledovat přepínač, jinak SearXNG enginy mimo výchozí
+    # seznam úplně zahodí (běh 9. 12. 2026: google zmizel, duckduckgo se vrátil).
+    assert data["use_default_settings"]["engines"]["keep_only"] == ["google", "bing", "wikipedia"]
 
 
 def test_env_override_strips_whitespace_and_ignores_empty(tmp_path, monkeypatch):
