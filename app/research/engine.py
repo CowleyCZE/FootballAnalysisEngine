@@ -308,16 +308,26 @@ class ResearchEngine:
             metrics.cutoff_filtered_count = search_diag["cutoff_filtered"]
             metrics.identity_filtered_count = search_diag["identity_passed"]
 
-            # Druhá šance při EMPTY_SEARCH (běh 18. kola 7. 12. 2026): když všechny plánované
-            # dotazy vrátily 0 raw výsledků (a žádný neselhál chybou), zkusí se ještě
+            # Druhá šance při EMPTY_SEARCH (běh 18. kola 7. 12. 2026): když plánované dotazy
+            # nevedly na žádné raw výsledky (0 výsledků nebo výjimka), zkusí se ještě
             # maximálně jednoduché fallback dotazy "{tým} fotbal" / "{tým} football".
-            if not search_results and first_search_error is None:
+            # Běh 20261208_000746: fallback se dříve nespustil, když už některý dotaz
+            # selhal výjimkou, a neukládal se do research_queries – oboí opraveno.
+            if not search_results:
                 fallback_queries = self.query_builder.build_fallback_queries(task)
                 if fallback_queries:
                     fallback_errors: List[Exception] = []
                     for q, (res, search_err, diag) in zip(fallback_queries, self._search_parallel(task, fallback_queries)):
                         if diag is not None:
                             query_diags.append(diag)
+                            for note in getattr(diag, "engine_errors", None) or []:
+                                note_text = str(note).split("?", 1)[0][:180]
+                                if note_text and note_text not in unresponsive_notes:
+                                    unresponsive_notes.append(note_text)
+                        try:
+                            self.repository.save_query(session_id, q["query"], q["type"], q["hash"], len(res) if res else 0)
+                        except Exception:
+                            pass
                         if search_err is not None:
                             fallback_errors.append(search_err)
                             continue
@@ -331,7 +341,7 @@ class ResearchEngine:
                     metrics.cutoff_filtered_count = search_diag["cutoff_filtered"]
                     metrics.identity_filtered_count = search_diag["identity_passed"]
                     if not search_results and fallback_errors and len(fallback_errors) == len(fallback_queries):
-                        first_search_error = fallback_errors[0]
+                        first_search_error = first_search_error or fallback_errors[0]
 
             if first_search_error is not None and not search_results:
                 # všechny dotazy selhaly (SearXNG nedostupný) → skutečné FAILED se jménem výjimky

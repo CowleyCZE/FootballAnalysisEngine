@@ -85,6 +85,24 @@ class _EmptyUnlessFallbackClient:
         return []
 
 
+class _OnePlannedErrorRestEmptyClient:
+    """Jeden plánovaný dotaz selže výjimkou, ostatní vrátí 0 výsledků;
+    fallback musí přesto proběhnout (běh 20261208_000746)."""
+
+    def __init__(self):
+        self.calls = 0
+        self.search_args = []
+
+    def search(self, query):
+        self.calls += 1
+        self.search_args.append(query)
+        if "fotbal" in query or "football" in query:
+            return [dict(GOOD_RESULT), dict(GOOD_RESULT_2)]
+        if self.calls == 1:
+            raise RuntimeError("transient outage")
+        return []
+
+
 class _FallbackErrorsClient:
     """Pl\u00e1novan\u00e9 \u0161ablony vracej\u00ed 0 v\u00fdsledk\u016f, fallback dotazy sel\u017eou v\u00fdjimkou."""
 
@@ -118,6 +136,28 @@ def test_fallback_rescues_empty_search(task_db):
     assert any(" fotbal" in q or " football" in q for q in client.queries)
     assert result.status == ResearchStatus.SUCCESS
     assert result.claims
+
+
+def test_fallback_saves_queries_to_research_queries(task_db):
+    client = _EmptyUnlessFallbackClient()
+    crawler = MagicMock()
+    crawler.crawl.return_value = dict(GOOD_CRAWL)
+    engine = ResearchEngine(search_client=client, crawler=crawler, repository=task_db)
+    engine.execute(_task())
+    with sqlite3.connect(str(task_db.db_path) if hasattr(task_db, "db_path") else task_db.db_path) as conn:
+        rows = conn.execute("SELECT query, query_type FROM research_queries WHERE query_type = 'FALLBACK'").fetchall()
+    assert rows, "fallback dotazy se musí zapisovat do research_queries"
+    assert any("fotbal" in q for q, _ in rows)
+
+
+def test_fallback_runs_despite_planned_query_error(task_db):
+    client = _OnePlannedErrorRestEmptyClient()
+    crawler = MagicMock()
+    crawler.crawl.return_value = dict(GOOD_CRAWL)
+    engine = ResearchEngine(search_client=client, crawler=crawler, repository=task_db)
+    result = engine.execute(_task())
+    assert any(" fotbal" in q or " football" in q for q in (client.search_args or [])) or client.calls > 1
+    assert result.status == ResearchStatus.SUCCESS
 
 
 def test_fallback_errors_lead_to_failed_engine_outage(task_db):
