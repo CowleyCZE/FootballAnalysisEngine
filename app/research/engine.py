@@ -316,6 +316,10 @@ class ResearchEngine:
             if not search_results:
                 fallback_queries = self.query_builder.build_fallback_queries(task)
                 if fallback_queries:
+                    logging.getLogger(__name__).info(
+                        "Fallback: task %s (domain %s) - vsechny planovane dotazy prazdne, zkousim %d fallback dotazu",
+                        task.task_id, task.domain, len(fallback_queries),
+                    )
                     fallback_errors: List[Exception] = []
                     for q, (res, search_err, diag) in zip(fallback_queries, self._search_parallel(task, fallback_queries)):
                         if diag is not None:
@@ -342,6 +346,10 @@ class ResearchEngine:
                     metrics.identity_filtered_count = search_diag["identity_passed"]
                     if not search_results and fallback_errors and len(fallback_errors) == len(fallback_queries):
                         first_search_error = first_search_error or fallback_errors[0]
+                    logging.getLogger(__name__).info(
+                        "Fallback: task %s - vysledek po fallbacku: %d vysledku, %d chybejicich dotazu",
+                        task.task_id, len(search_results), len(fallback_errors),
+                    )
 
             if first_search_error is not None and not search_results:
                 # všechny dotazy selhaly (SearXNG nedostupný) → skutečné FAILED se jménem výjimky
