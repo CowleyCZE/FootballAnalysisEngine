@@ -1,0 +1,10 @@
+# Jazyk SearXNG dotazu podle soutěže.
+# Běh 8. 12. 2026 (docs/cli_report_2026-12-08c.md): výchozí language=all vedl
+# u Bing k mezinárodnímu šumu (zh-Hant YouTube support, fr/nl/de weby) a k 0
+# výsledkům i pro jednoduché dotazy typu „Pardubice fotbal“. České soutěže
+# proto hledají s jazykem cs-CZ; ostatní soutěže zůstávají bez restrikce (all).
+# Přepnutí celého výzkumu env FAE_SEARCH_LANGUAGE (např. =en pro debugging).
+default: all
+rules:
+  - match: ["chance liga", "fortuna liga", "česká", "ceska", "czech", "fnl"]
+    language: cs-CZ

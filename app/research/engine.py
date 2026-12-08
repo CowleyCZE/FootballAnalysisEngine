@@ -6,6 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import List, Dict, Any, Optional
 
+import yaml
+
 from app.research.models import ResearchTask, ResearchStatus, ClaimStatus
 from app.research.reason_codes import ResearchReason, reason_retriable
 from app.research.research_result import ResearchResult, ResearchMetrics
@@ -24,6 +26,22 @@ from app.research.claim_validator import ClaimValidator
 from app.research.rivalry_guard import rivalry_rejection_reason
 from app.research.conflict_detector import ConflictDetector
 from app.database.research_repository import ResearchRepository
+
+
+# Jazyk SearXNG dotazu podle soutěže (běh 8. 12. 2026: language=all vedl u Bing
+# k mezinárodnímu šumu a 0 výsledků i pro jednoduché dotazy; docs/cli_report_2026-12-08c.md).
+_SEARCH_LANGUAGE_CONFIG = None
+
+
+def _load_search_language_config() -> Dict[str, Any]:
+    global _SEARCH_LANGUAGE_CONFIG
+    if _SEARCH_LANGUAGE_CONFIG is None:
+        try:
+            with open("config/search_language.yaml", "r", encoding="utf-8") as f:
+                _SEARCH_LANGUAGE_CONFIG = yaml.safe_load(f) or {}
+        except Exception:
+            _SEARCH_LANGUAGE_CONFIG = {}
+    return _SEARCH_LANGUAGE_CONFIG
 
 
 class _InjectedSearchAdapter:
@@ -116,6 +134,21 @@ class ResearchEngine:
         with ThreadPoolExecutor(max_workers=min(workers, len(urls))) as pool:
             return list(pool.map(one, urls))
 
+    @staticmethod
+    def _search_language(task: ResearchTask) -> str:
+        """Jazyk SearXNG dotazu podle soutěže (config/search_language.yaml).
+        Env FAE_SEARCH_LANGUAGE přepíše; 'all' znamená bez jazykové restrikce."""
+        override = (os.getenv("FAE_SEARCH_LANGUAGE") or "").strip()
+        if override:
+            return override
+        config = _load_search_language_config()
+        competition = (str(getattr(task, "competition", "") or "")).strip().lower()
+        for rule in config.get("rules") or []:
+            for pattern in rule.get("match") or []:
+                if str(pattern).strip().lower() in competition:
+                    return str(rule.get("language") or "").strip() or str(config.get("default") or "all")
+        return str(config.get("default") or "all")
+
     def _search_one(self, task: ResearchTask, q: Dict[str, Any]):
         """Jeden dotaz -> (výsledky, chyba, diagnostika). Diagnostika se čte hned ve stejném vlákně
         (`last_diagnostics` je vláknově lokální). Chyba se nevyhazuje, vrací se volajícímu."""
@@ -127,6 +160,7 @@ class ResearchEngine:
                 team="" if h2h_query else team_name,
                 domain=task.domain,
                 priority=task.priority,
+                language=self._search_language(task),
                 reason=q.get("type", ""),
                 data_cutoff_at=task.data_cutoff_at,
                 home_team=task.home_team if h2h_query else None,
@@ -339,7 +373,9 @@ class ResearchEngine:
                             continue
                         if diag is not None:
                             fallback_raw += getattr(diag, "raw_count", 0) or 0
-                        fallback_dropped += (getattr(diag, "raw_count", 0) or 0) - (getattr(diag, "final_count", 0) or 0)
+                        # len(res) zahrnuje i prefilter zmínky týmu v _search_one,
+                        # který se v diag.final_count neodráží.
+                        fallback_dropped += (getattr(diag, "raw_count", 0) or 0) - (len(res) if res else 0)
                         search_results.extend(res)
                     metrics.queries_count += len(fallback_queries)
                     metrics.queries_failed += len(fallback_errors)
