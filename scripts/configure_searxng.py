@@ -22,6 +22,17 @@ SEARCH_ENGINES = ("yahoo", "duckduckgo", "bing", "wikipedia")  # mojeek/startpag
 DISABLED_ENGINES = ("yahoo", "duckduckgo")  # trvale selhavaji (100 % na 15 dotazech 6. 12. 2026), viz opravy-todo.md bod 25
 
 
+def _engine_selection() -> tuple:
+    """Vyber enginu pro settings.yml. Env FAE_SEARXNG_ENGINES (carkami, napr.
+    "google,bing,wikipedia") cely seznam prepise a zadane enginy povoli —
+    Bing od 8. 12. 2026 vraci 0 vysledku i pro jednoduche dotazy
+    (docs/cli_report_2026-12-09.md), takze je treba vyzkouset jiny engine."""
+    override = [e.strip() for e in os.getenv("FAE_SEARXNG_ENGINES", "").split(",") if e.strip()]
+    if override:
+        return tuple(override), ()
+    return SEARCH_ENGINES, DISABLED_ENGINES
+
+
 def main() -> None:
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -51,8 +62,8 @@ def main() -> None:
     # because SearXNG runs as a different UID and owns the mounted file.
     server["secret_key"] = "managed-by-SEARXNG_SECRET-environment"
 
-    # These were each verified against the running local SearXNG instance.
-    config["engines"] = [{"name": name, "disabled": name in DISABLED_ENGINES} for name in SEARCH_ENGINES]
+    engines, disabled_engines = _engine_selection()
+    config["engines"] = [{"name": name, "disabled": name in disabled_engines} for name in engines]
     # Krátké timeouty: jeden mrtvý engine nesmí zdržet celý dotaz.
     config["outgoing"] = {"request_timeout": 6.0, "max_request_timeout": 10.0}
 
@@ -70,7 +81,8 @@ def main() -> None:
         if os.path.exists(temp_name):
             os.unlink(temp_name)
 
-    print("Místní SearXNG konfigurace nastavena na ověřené enginy: " + ", ".join(SEARCH_ENGINES))
+    enabled = [name for name in engines if name not in disabled_engines]
+    print("Místní SearXNG konfigurace nastavena, aktivní enginy: " + ", ".join(enabled))
     env_path = ROOT / "services/searxng/.env"
     env_lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
     secret = ""
@@ -92,6 +104,7 @@ def main() -> None:
             ]
         else:
             updated_lines.append(f"SEARXNG_SECRET={secret}")
+    env_path.parent.mkdir(parents=True, exist_ok=True)
     fd, env_temp = tempfile.mkstemp(prefix=".searxng-env-", dir=str(env_path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
