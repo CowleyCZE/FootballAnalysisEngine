@@ -56,6 +56,17 @@ To start a worker processing all background job capabilities (RESEARCH, SEARCH, 
 python3 scripts/run_worker.py --worker-id worker-1
 ```
 
+### Query Lab (ladění research dotazů, přidáno 10. 12. 2026)
+
+Offline render a živý test šablon z `config/research_queries.yaml` proti lokálnímu SearXNG,
+bez čekání na nové kolo a bez zápisu do databáze:
+
+```bash
+python scripts/query_lab.py --teams "Sigma Olomouc,FK Teplice" --competition "Chance Liga"
+python scripts/query_lab.py --teams "Sigma Olomouc,FK Teplice" --competition "Chance Liga" \
+    --domains ABSENCES_HOME,TEAM_PROFILE_HOME --execute --json /tmp/query_lab.json
+```
+
 ## Running Tests
 
 Execute unit, integration, recovery, and E2E tests:
@@ -64,7 +75,7 @@ Execute unit, integration, recovery, and E2E tests:
 python -m pytest
 ```
 
-Aktuální stav (6. 12. 2026): **954 passed, 1 failed** – známé selhání `test_ewma_weights_recent_matches_higher`; crawler testy navíc vyžadují balíček `tqdm` (~40 s).
+Aktuální stav (10. 12. 2026): **1018 passed, 1 failed** – známé selhání `test_ewma_weights_recent_matches_higher`; crawler testy navíc vyžadují balíček `tqdm` (~40 s).
 
 ## Exact-score prediction
 
