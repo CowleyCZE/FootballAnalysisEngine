@@ -1,0 +1,68 @@
+# -*- coding: utf-8 -*-
+"""Fotbalov\u00fd kontext pro tokenovou shodu identity (b\u011bhy 117\u2013124, 9. 12. 2026).
+
+"Sigma" klubu Sigma Olomouc splynul se zna\u010dkou fotooptiky: sigma-global.com a
+sigmabenelux.com pro\u0161ly identitn\u00edm filtrem (token "sigma" dal kredit 0.25
+= práh) a vytvo\u0159ily 228 fale\u0161ných claims z 511. Tokenová shoda bez celého
+názvu klubu teď dává identitní kredit jen s fotbalovým kontextem; celý
+název klubu se přijímá vždy.
+"""
+from types import SimpleNamespace
+
+from app.research.team_mention import mentions_any_team
+from app.search.relevance import calculate_identity_confidence
+
+
+def _res(title, content, url):
+    return SimpleNamespace(title=title, content=content, url=url, published_at=None)
+
+
+OPTICS = _res(
+    "Sigma Lenses",
+    "The Sigma 35mm F1.2 Art lens for mirrorless cameras. Specifications, reviews and firmware.",
+    "https://www.sigma-global.com/en/lenses/",
+)
+OPTICS_BENELUX = _res(
+    "Sigma | Snel | Benelux",
+    "Discover Sigma lenses and cameras for photographers in the Benelux region.",
+    "https://www.sigmabenelux.com/nl/",
+)
+FOOTBALL_TOKEN_ONLY = _res(
+    "Sigma beat Opava",
+    "Sigma won 2:1 at home in front of 4 000 fans, coach praised the defensive work.",
+    "https://www.fotbalzpravy.cz/clanek/sigma-opava",
+)
+OFFICIAL_SITE = _res(
+    "Sigma Olomouc",
+    "Ofici\u00e1ln\u00ed str\u00e1nky klubu.",
+    "https://fksigma.cz/",
+)
+CZECH_REPORT = _res(
+    "Zpr\u00e1vy ze stadionu",
+    "Sestava, tabulka a v\u00fdsledky 18. kola; Sigma remizovala s Teplicemi.",
+    "https://iliga.cz/sigma",
+)
+
+
+def test_identity_confidence_rejects_optics_token_match():
+    assert calculate_identity_confidence(OPTICS, home_team="Sigma Olomouc") == 0.0
+    assert calculate_identity_confidence(OPTICS_BENELUX, home_team="Sigma Olomouc") == 0.0
+
+
+def test_full_team_name_matches_without_football_context():
+    assert calculate_identity_confidence(OFFICIAL_SITE, home_team="Sigma Olomouc") >= 0.35
+
+
+def test_token_match_with_football_context_is_accepted():
+    assert calculate_identity_confidence(FOOTBALL_TOKEN_ONLY, home_team="Sigma Olomouc") >= 0.25
+
+
+def test_czech_football_context_words_are_recognized():
+    assert calculate_identity_confidence(CZECH_REPORT, home_team="Sigma Olomouc") >= 0.25
+
+
+def test_team_mention_prefilter_drops_optics_results():
+    assert mentions_any_team(OPTICS, ["Sigma Olomouc"]) is False
+    assert mentions_any_team(OPTICS_BENELUX, ["Sigma Olomouc"]) is False
+    assert mentions_any_team(FOOTBALL_TOKEN_ONLY, ["Sigma Olomouc"]) is True
+    assert mentions_any_team(CZECH_REPORT, ["Sigma Olomouc"]) is True

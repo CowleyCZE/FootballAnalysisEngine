@@ -12,6 +12,8 @@ import re
 import unicodedata
 from typing import Any, Iterable, List
 
+from app.search.relevance import has_football_context
+
 # Domény, u kterých se zmínka týmu na úrovni výsledku nevyžaduje (rozhodčí je jiný subjekt než tým;
 # H2H má vlastní přísnou kontrolu dvou týmů v SearchEngine).
 EXEMPT_DOMAINS = frozenset({"REFEREE", "HEAD_TO_HEAD"})
@@ -46,7 +48,17 @@ def _result_text(result: Any) -> str:
 
 def mentions_any_team(result: Any, teams: Iterable[str]) -> bool:
     text = _result_text(result)
-    return any(form in text for team in teams for form in team_forms(team))
+    for team in teams:
+        forms = team_forms(team)
+        if not forms:
+            continue
+        if forms[0] in text:
+            return True
+        # Samotné klíčové slovo (např. "sigma" u fotooptiky, běh 117–124) bez
+        # fotbalového kontextu zmínku týmu nezakládá.
+        if any(form in text for form in forms[1:]) and has_football_context(text):
+            return True
+    return False
 
 
 def is_enabled() -> bool:

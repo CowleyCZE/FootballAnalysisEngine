@@ -27,6 +27,22 @@ def _team_forms(name: str) -> list[str]:
     return [form for form in (_fold(item) for item in forms) if form]
 
 
+# Kontextová slova odlišující fotbalový obsah od jiných témat (běhy 117–124:
+# "Sigma" klubu Sigma Olomouc splynul se značkou fotooptiky sigma-global.com / sigmabenelux.com,
+# 228 falešných claims z 511). Gated je jen tokenová shoda; celý název klubu se přijímá vždy.
+FOOTBALL_CONTEXT_TOKENS = frozenset({
+    "fotbal", "fotbalovy", "football", "soccer", "liga", "league", "gol", "golu", "goly",
+    "goal", "goals", "sestava", "lineup", "lineups", "tabulka", "standings", "kolo",
+    "zapas", "utkani", "match", "trener", "coach", "brankar", "goalkeeper", "strelec",
+    "vyhra", "prohra", "remiza", "turnaj", "stadion", "stadium", "kapitan",
+})
+
+
+def has_football_context(text: str) -> bool:
+    """Obsahuje text aspoň jedno fotbalové kontextové slovo (bez diakritiky)?"""
+    return any(re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", text) for token in FOOTBALL_CONTEXT_TOKENS)
+
+
 def _team_match(text: str, name: str) -> tuple[bool, bool]:
     """Return (matched, exact alias phrase matched), without short token matches."""
     forms = _team_forms(name)
@@ -83,23 +99,31 @@ def calculate_identity_confidence(
     confidence = 0.0
 
     # Team presence checks
+    # Tokenová shoda (bez celého názvu klubu) dává kredit jen s fotbalovým kontextem:
+    # běhy 117–124 propustily fotooptiku sigma-global.com jako "Sigma Olomouc"
+    # (token "sigma" = práh 0.25), 228 falešných claims z 511.
+    def _credit(matched: bool, exact: bool) -> float:
+        if exact:
+            return 0.35
+        if matched and has_football_context(text):
+            return 0.25
+        return 0.0
+
     ht_matched = False
     if home_team and home_team.strip():
         ht_matched, ht_exact = _team_match(text, home_team)
-        if ht_exact:
-            confidence += 0.35
-            ht_matched = True
-        elif ht_matched:
-            confidence += 0.25
+        credit = _credit(ht_matched, ht_exact)
+        confidence += credit
+        if credit == 0.0:
+            ht_matched = False
 
     at_matched = False
     if away_team and away_team.strip():
         at_matched, at_exact = _team_match(text, away_team)
-        if at_exact:
-            confidence += 0.35
-            at_matched = True
-        elif at_matched:
-            confidence += 0.25
+        credit = _credit(at_matched, at_exact)
+        confidence += credit
+        if credit == 0.0:
+            at_matched = False
 
     # When both teams are requested:
     if home_team and away_team:
