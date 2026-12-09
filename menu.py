@@ -1,14 +1,64 @@
 # -*- coding: utf-8 -*-
+"""Interaktivní menu FootballAnalysisEngine (bod 35: SQL, formátování a vstupy
+jsou vytaženy do ui/queries.py, ui/formatters.py a ui/prompts.py; zde zbývá
+řídicí logika a DB path předávaná do ui vrstvy za běhu)."""
 
 import json
 import os
 import sqlite3
-import sys
-import textwrap
-from datetime import datetime, timedelta, timezone
-from typing import List, Any, Optional
+from datetime import datetime, timezone
+from typing import List, Optional
 
 from app.database.config import get_db_path
+from app.orchestrator.orchestrator import MasterOrchestrator
+from app.database.match_cleanup import delete_matches_cascade
+from app.statistics.team_features import metric_availability, UNSUPPORTED_BY_FEED_LABEL
+
+from ui.queries import (
+    normalize_name,
+    get_or_create_team,
+    get_or_create_competition,
+)
+from ui.formatters import print_matches, _print_worker_status, _print_analysis_block
+from ui.prompts import input_required, parse_datetime, select_match, select_run as _select_run_impl, DEFAULT_TZ
+
+DB_PATH = get_db_path()
+
+
+# ---------------------------------------------------------------------------
+# Pomocné funkce (wrappery nad ui vrstvou – čtou z DB_PATH za běhu, aby
+# testy mohly přepnout databázi přes monkeypatch menu.DB_PATH)
+# ---------------------------------------------------------------------------
+
+def get_connection() -> sqlite3.Connection:
+    from ui.queries import get_connection as _get_connection
+    return _get_connection(DB_PATH)
+
+
+def list_matches() -> List[sqlite3.Row]:
+    from ui.queries import list_matches as _list_matches
+    return _list_matches(DB_PATH)
+
+
+def list_all_pipeline_runs() -> List[sqlite3.Row]:
+    from ui.queries import list_all_pipeline_runs as _list_all
+    return _list_all(DB_PATH)
+
+
+def list_entered_matches() -> List[sqlite3.Row]:
+    from ui.queries import list_entered_matches as _list_entered
+    return _list_entered(DB_PATH)
+
+
+def matches_with_runs() -> List[sqlite3.Row]:
+    return list_all_pipeline_runs()
+
+
+def select_run(prompt: str = "Vyberte běh (číslo, Run ID nebo ID zápasu): ",
+               runs: Optional[List[sqlite3.Row]] = None) -> Optional[sqlite3.Row]:
+    if runs is None:
+        runs = list_all_pipeline_runs()
+    return _select_run_impl(prompt, runs=runs)
 
 
 def _load_local_env() -> None:
@@ -27,215 +77,6 @@ def _load_local_env() -> None:
             key, value = line.split("=", 1)
             os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
-
-try:
-    from zoneinfo import ZoneInfo
-except ImportError:  # Python < 3.9
-    ZoneInfo = None  # type: ignore
-    sys.exit("Je vyžadován Python 3.9+ (zoneinfo).")
-
-from app.orchestrator.orchestrator import MasterOrchestrator
-from app.database.match_cleanup import delete_matches_cascade
-
-DB_PATH = get_db_path()
-DEFAULT_TZ = "Europe/Prague"
-
-
-# ---------------------------------------------------------------------------
-# Pomocné funkce
-# ---------------------------------------------------------------------------
-
-def get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
-
-
-def input_required(prompt: str) -> str:
-    while True:
-        value = input(prompt).strip()
-        if value:
-            return value
-        print("  ! Hodnota nesmí být prázdná, zkuste to znovu.")
-
-
-def parse_datetime(text: str, tz_name: str) -> datetime:
-    """Parsuje 'DD.MM.YYYY HH:MM' nebo 'YYYY-MM-DD HH:MM' a převádí na UTC."""
-    text = text.strip()
-    dt = None
-    for fmt in ("%d.%m.%Y %H:%M", "%Y-%m-%d %H:%M",
-                "%d.%m.%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S",
-                "%d.%m.%Y", "%Y-%m-%d"):
-        try:
-            dt = datetime.strptime(text, fmt)
-            break
-        except ValueError:
-            continue
-
-    if dt is None:
-        raise ValueError("Neplatný formát data a času (očekáváno DD.MM.YYYY HH:MM nebo YYYY-MM-DD HH:MM).")
-
-    try:
-        tz = ZoneInfo(tz_name)
-    except Exception as e:
-        raise ValueError(f"Neplatné časové pásmo '{tz_name}': {e}")
-    return dt.replace(tzinfo=tz).astimezone(timezone.utc)
-
-
-def normalize_name(name: str) -> str:
-    return " ".join(name.strip().lower().split())
-
-
-def get_or_create_team(cursor: sqlite3.Cursor, name: str) -> int:
-    """TODO 11.28: jednotná identita týmů (aliasy, kanonický klíč). Dřívější vlastní varianta zakládala duplicity
-    („Zlín“ vedle „FC FASTAV Zlin“), takže zápas neměl historii ani xG."""
-    from app.database.team_identity import get_or_create_team as canonical_get_or_create_team
-    return canonical_get_or_create_team(cursor.connection, name)
-
-
-def get_or_create_competition(cursor: sqlite3.Cursor, name: str) -> int:
-    norm = normalize_name(name)
-    # SQLite's built-in lower() is ASCII-only, so it does not reliably match
-    # Czech names containing uppercase accented characters (for example Č).
-    rows = cursor.execute("SELECT id, name FROM competitions").fetchall()
-    for row in rows:
-        if normalize_name(row["name"]) == norm:
-            return int(row["id"])
-
-    # Ignore a concurrent insert racing between the lookup and insert, then
-    # resolve the canonical row using the same Unicode-aware normalization.
-    cursor.execute("INSERT OR IGNORE INTO competitions (name) VALUES (?)", (name.strip(),))
-    if cursor.rowcount:
-        return int(cursor.lastrowid)
-    rows = cursor.execute("SELECT id, name FROM competitions").fetchall()
-    for row in rows:
-        if normalize_name(row["name"]) == norm:
-            return int(row["id"])
-    raise sqlite3.IntegrityError(f"Soutěž '{name}' již existuje, ale nelze ji načíst.")
-
-
-def list_matches() -> List[sqlite3.Row]:
-    conn = get_connection()
-    try:
-        rows = conn.execute("""
-            SELECT m.id, m.status, m.scheduled_at, m.competition,
-                   th.name AS home_team, ta.name AS away_team
-            FROM matches m
-            LEFT JOIN teams th ON m.home_team_id = th.id
-            LEFT JOIN teams ta ON m.away_team_id = ta.id
-            ORDER BY m.scheduled_at, m.id
-        """).fetchall()
-    finally:
-        conn.close()
-    return rows
-
-
-def print_matches(rows: List[sqlite3.Row]) -> None:
-    if not rows:
-        print("\n  (Žádné zápasy v databázi.)")
-        return
-    print(f"\n  {'ID':<5} {'Domácí':<22} {'Hostující':<22} {'Soutěž':<20} {'Datum a čas':<20} {'Stav':<10}")
-    print("  " + "-" * 100)
-    for r in rows:
-        # SQLite allows nullable legacy values, and LEFT JOIN can produce a
-        # missing team name.  Convert to strings before applying width specs:
-        # formatting None with '<22' raises TypeError in Python.
-        values = (
-            r["id"],
-            r["home_team"] or "?",
-            r["away_team"] or "?",
-            r["competition"] or "?",
-            r["scheduled_at"] or "?",
-            r["status"] or "?",
-        )
-        match_id, home, away, competition, scheduled_at, status = values
-        print(f"  {match_id:<5} {home:<22} {away:<22} "
-              f"{competition:<20} {scheduled_at:<20} {status:<10}")
-
-
-def list_all_pipeline_runs() -> List[sqlite3.Row]:
-    conn = get_connection()
-    try:
-        rows = conn.execute("""
-            SELECT p.run_id, p.match_id, p.state, p.cycle, p.max_cycles,
-                   p.started_at, p.updated_at, p.finished_at, p.error_text,
-                   th.name AS home_team, ta.name AS away_team,
-                   m.competition, m.scheduled_at
-            FROM pipeline_runs p
-            JOIN matches m ON p.match_id = m.id
-            LEFT JOIN teams th ON m.home_team_id = th.id
-            LEFT JOIN teams ta ON m.away_team_id = ta.id
-            ORDER BY p.started_at DESC, p.id DESC
-        """).fetchall()
-    finally:
-        conn.close()
-    return rows
-
-
-def matches_with_runs() -> List[sqlite3.Row]:
-    return list_all_pipeline_runs()
-
-
-def select_match(prompt: str = "Zadejte ID zápasu: ") -> Optional[int]:
-    raw = input(prompt).strip()
-    if not raw:
-        return None
-    try:
-        return int(raw)
-    except ValueError:
-        print("  ! Neplatné ID (očekáváno celé číslo).")
-        return None
-
-
-def select_run(prompt: str = "Vyberte běh (číslo, Run ID nebo ID zápasu): ",
-               runs: Optional[List[sqlite3.Row]] = None) -> Optional[sqlite3.Row]:
-    if runs is None:
-        runs = list_all_pipeline_runs()
-    if not runs:
-        print("  (Žádný zápas nemá spuštěnou analýzu.)")
-        return None
-
-    raw = input(prompt).strip()
-    if not raw:
-        return None
-
-    # 1. Přímá shoda podle run_id
-    for r in runs:
-        if r["run_id"] == raw:
-            return r
-
-    # 2. Přímá shoda podle pořadového čísla v seznamu (1..N)
-    if raw.isdigit():
-        val = int(raw)
-        if 1 <= val <= len(runs):
-            return runs[val - 1]
-
-    # 3. Pokud bylo zadáno ID zápasu
-    if raw.isdigit():
-        match_id = int(raw)
-        match_runs = [r for r in runs if r["match_id"] == match_id]
-        if match_runs:
-            if len(match_runs) == 1:
-                return match_runs[0]
-            print(f"\n  Pro zápas #{match_id} existuje {len(match_runs)} běhů:")
-            for idx, r in enumerate(match_runs, 1):
-                label = f"{r['home_team'] or '?'} vs {r['away_team'] or '?'}"
-                st = r['started_at'][:19] if r['started_at'] else '?'
-                print(f"    [{idx}] Run ID: {r['run_id']} | Stav: {r['state']} | Start: {st}")
-            sub = input(f"  Vyberte konkrétní běh [1-{len(match_runs)}, Enter=nejnovější]: ").strip()
-            if not sub:
-                return match_runs[0]
-            if sub.isdigit() and 1 <= int(sub) <= len(match_runs):
-                return match_runs[int(sub) - 1]
-
-    print("  ! Neplatná volba běhu.")
-    return None
-
-
-# ---------------------------------------------------------------------------
-# 1. Přidat nový zápas
-# ---------------------------------------------------------------------------
 
 def add_match() -> None:
     print("\n=== Přidat nový zápas ===")
@@ -321,25 +162,6 @@ def add_team() -> None:
         print(f"  ! Tým je uložen, ale vyhledávání se nepodařilo zařadit: {exc}")
 
 
-# ---------------------------------------------------------------------------
-# 2. Spustit analýzu
-# ---------------------------------------------------------------------------
-
-def _print_worker_status(conn: sqlite3.Connection) -> None:
-    """Krátký stavový řádek: aktivní workery a čekající joby ve frontě (TODO audit bod 17)."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
-    workers = conn.execute(
-        "SELECT COUNT(*) FROM workers WHERE status IN ('IDLE', 'BUSY') AND last_heartbeat >= ?",
-        (cutoff,),
-    ).fetchone()[0]
-    queued = conn.execute(
-        "SELECT COUNT(*) FROM jobs WHERE status IN ('PENDING', 'RETRY')"
-    ).fetchone()[0]
-    print(f"  Stav: aktivní workery: {workers} | čekající joby: {queued}")
-    if workers == 0:
-        print("  ! Žádný aktivní worker – spusťte scripts/run_worker.py, jinak analýza počká ve frontě.")
-
-
 def run_analysis() -> None:
     print("\n=== Spustit analýzu ===")
     rows = list_matches()
@@ -384,10 +206,6 @@ def run_analysis() -> None:
         print("    Zkontrolujte, zda běží worker (scripts/run_worker.py), a zkuste akci opakovat.")
 
 
-# ---------------------------------------------------------------------------
-# 3. Zápasy s analýzou
-# ---------------------------------------------------------------------------
-
 def show_matches_with_analysis() -> None:
     print("\n=== Zápasy s analýzou ===")
     runs = list_all_pipeline_runs()
@@ -399,32 +217,6 @@ def show_matches_with_analysis() -> None:
     for idx, r in enumerate(runs, 1):
         label = f"{r['home_team'] or '?'} vs {r['away_team'] or '?'}"
         print(f"  {idx:<4} #{r['match_id']:<8} {label:<42} {r['run_id']:<30} {r['state']:<14} {r['cycle']}/{r['max_cycles']:<6}")
-
-
-# ---------------------------------------------------------------------------
-# 4. Výsledky analýzy
-# ---------------------------------------------------------------------------
-def _print_analysis_block(title: str, payload: Any, max_chars: int = 4000) -> None:
-    """Vypíše položky analýzy jako přehledné odrážky se zalamováním (místo surového json.dumps)."""
-    print(f"  {title}:")
-    if isinstance(payload, dict):
-        entries = list(payload.items())
-    elif isinstance(payload, (list, tuple)):
-        entries = [("", item) for item in payload]
-    else:
-        entries = [("", payload)]
-    printed = 0
-    for key, value in entries:
-        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=1)
-        text = " ".join(str(text).split())
-        label = f"{key}: " if key else ""
-        bullet = textwrap.fill(f"{label}{text}", width=100,
-                               initial_indent="    - ", subsequent_indent="      ")
-        if printed + len(bullet) > max_chars:
-            print("    … (výpis zkrácen)")
-            break
-        print(bullet)
-        printed += len(bullet)
 
 
 def show_analysis_results() -> None:
@@ -608,7 +400,6 @@ def show_analysis_results() -> None:
 
         # Statistiky a snapshoty
         print("\n  --- Statistiky ---")
-        run_db = conn.execute("SELECT id FROM runs WHERE run_id = ?", (run_id,)).fetchone() if run_id else None
         snapshots = conn.execute(
             "SELECT s.*, t.name as team_name "
             "FROM statistical_snapshots s "
@@ -623,7 +414,6 @@ def show_analysis_results() -> None:
             print("  " + "-" * 85)
             unsupported_seen = False
             for snap in snapshots:
-                from app.statistics.team_features import metric_availability, UNSUPPORTED_BY_FEED_LABEL
                 tname = snap["team_name"] or "Zápas/Celkem"
                 if metric_availability(snap["metric"], snap["value"], snap["sample_size"]):
                     val = "nepodpor."
@@ -685,10 +475,6 @@ def show_analysis_results() -> None:
     finally:
         conn.close()
 
-
-# ---------------------------------------------------------------------------
-# 5. Stav analýzy
-# ---------------------------------------------------------------------------
 
 def check_analysis_status() -> None:
     print("\n=== Stav analýzy ===")
@@ -794,36 +580,9 @@ def check_analysis_status() -> None:
         conn.close()
 
 
-# ---------------------------------------------------------------------------
-# 6. Všechny zápasy
-# ---------------------------------------------------------------------------
-
 def show_all_matches() -> None:
     print("\n=== Všechny zápasy ===")
     print_matches(list_matches())
-
-
-# ---------------------------------------------------------------------------
-# 7. Smazat zadané zápasy
-# ---------------------------------------------------------------------------
-
-def list_entered_matches() -> List[sqlite3.Row]:
-    """Zápasy zadané uživatelem = zápasy bez uloženého výsledku (importovaná historie se nenabízí)."""
-    conn = get_connection()
-    try:
-        rows = conn.execute("""
-            SELECT m.id, m.status, m.scheduled_at, m.competition,
-                   th.name AS home_team, ta.name AS away_team
-            FROM matches m
-            LEFT JOIN teams th ON m.home_team_id = th.id
-            LEFT JOIN teams ta ON m.away_team_id = ta.id
-            WHERE NOT EXISTS (SELECT 1 FROM match_statistics s WHERE s.match_id = m.id
-                              AND s.home_goals IS NOT NULL AND s.away_goals IS NOT NULL)
-            ORDER BY m.scheduled_at, m.id
-        """).fetchall()
-    finally:
-        conn.close()
-    return rows
 
 
 def delete_entered_matches() -> None:
@@ -1006,10 +765,6 @@ def show_team_information() -> None:
               f"({row['competition'] or '?'}) | {row['goals_for']}:{row['goals_against']}{xg}")
 
 
-# ---------------------------------------------------------------------------
-# Hlavní smyčka
-# ---------------------------------------------------------------------------
-
 def show_prediction_feedback() -> None:
     from app.statistics.prediction_feedback import prediction_feedback
 
@@ -1031,6 +786,7 @@ def show_prediction_feedback() -> None:
         print(f"  {mark} {item['scheduled_at'][:10]} | {item['home']} – {item['away']} | "
               f"tip {predicted}, výsledek {actual} | {item['model_version']}")
 
+
 MENU = """
 ========================================
    FOOTBALL ANALYSIS ENGINE — MENU
@@ -1049,6 +805,7 @@ Hlavní menu:
  11. Úspěšnost predikcí
  12. Konec
 """
+
 
 ACTIONS = {
     "1": ("Přidat nový zápas", add_match),
