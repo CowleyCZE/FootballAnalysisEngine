@@ -1,0 +1,430 @@
+{
+  "teams": [
+    "Slavia Praha",
+    "FC Slovan Liberec"
+  ],
+  "competition": "Chance Liga",
+  "language": "cs-CZ",
+  "results": [
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Slavia Praha zranění marodka kdo chybí",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "slavia.cz": 2,
+        "seznamzpravy.cz": 1,
+        "fotbalzpravy.cz": 1,
+        "ruik.cz": 1,
+        "isport.blesk.cz": 1
+      },
+      "titles": [
+        "Gigant v nesnázích. Bayern tíží zranění hvězd i skandál s ...",
+        "Bayern - Slavia [8. 12. 2026]: analýza, rozbor a kurzy | FotbalZpravy.cz",
+        "Marodka Slavie se plní! Trpišovský potvrdil zranění Oscara. Co ..."
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Slavia Praha injuries",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "transfermarkt.com": 1,
+        "sportsdunia.com": 1,
+        "skorjet.net": 1,
+        "m.dongqiudi.com": 1
+      },
+      "titles": [
+        "SK Slavia Prague - Suspensions and injuries | Transfermarkt",
+        "SK Slavia Praha injury report & injured list | Daily IL",
+        "Slavia Praha Injuries | Full Injury List, Player return dates & Latest News"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Slavia Praha team news Slovan Liberec",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "slavia.cz": 2,
+        "starting11.com": 2,
+        "livesport.cz": 2,
+        "eurofotbal.cz": 2,
+        "en.slavia.cz": 2
+      },
+      "titles": [
+        "Match report SK Slavia Praha vs. FC Slovan Liberec",
+        "Report ze zápasu SK Slavia Praha vs. FC Slovan Liberec",
+        "Slavia Praha lineup today vs Slovan Liberec: Starting 11"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Slavia Praha official injury update",
+      "type": "PRIMARY",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "slavia.cz": 2,
+        "transfermarkt.com": 1,
+        "sportsdunia.com": 1,
+        "skorjet.net": 1
+      },
+      "titles": [
+        "Slavia Praha injury report & injured list | Daily IL",
+        "SK Slavia Prague - Suspensions and injuries | Transfermarkt",
+        "Slavia Praha Injuries | Full Injury List, Player return dates & Latest News"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Slavia Praha omluvenky suspendace sestava",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "slavia.cz": 2,
+        "denik.cz": 2,
+        "idnes.cz": 1,
+        "livesport.cz": 1,
+        "en.slavia.cz": 1
+      },
+      "titles": [
+        "SK Slavia Praha | Oficiální webové stránky",
+        "Fotbalová Slavia Praha se omlouvá fanouškům - iDNES.cz",
+        "Soupiska A-tým | SK Slavia Praha"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Slavia Praha injury news",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "sportsdunia.com": 1,
+        "transfermarkt.com": 1,
+        "m.dongqiudi.com": 1,
+        "skorjet.net": 1
+      },
+      "titles": [
+        "Slavia Praha Injuries | Full Injury List, Player return dates & Latest News",
+        "SK Slavia Prague - Suspensions and injuries | Transfermarkt",
+        "SK Slavia Praha injury report & injured list | Daily IL"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Slavia Praha injury update 2026-12-09",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "slavia.cz": 2,
+        "sportsdunia.com": 1,
+        "skorjet.net": 1,
+        "transfermarkt.com": 1
+      },
+      "titles": [
+        "Slavia Praha Injuries | Full Injury List, Player return dates & Latest News",
+        "Slavia Praha injury report & injured list | Daily IL",
+        "SK Slavia Praha injury report & injured list | Daily IL"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Slavia Praha unavailable players",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "transfermarkt.com": 2,
+        "forzafootball.com": 2,
+        "skorjet.net": 1,
+        "sportsdunia.com": 1,
+        "sportstar.thehindu.com": 1
+      },
+      "titles": [
+        "Slavia Praha Injured and Suspended Players List - Skorjet",
+        "SK Slavia Prague - Suspensions and injuries | Transfermarkt",
+        "Absentující hráči - Slavia Praha | Forza Football"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha fotbal tabulka Chance Liga",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "chanceliga.cz": 2,
+        "eurofotbal.cz": 2,
+        "slavia.cz": 1,
+        "livesport.cz": 1,
+        "hmmsport.cz": 1
+      },
+      "titles": [
+        "Tabulka A-tým | SK Slavia Praha",
+        "Informace o klubu SK Slavia Praha | Chance Liga",
+        "Chance Liga 2026/2027 tabulka - Fotbal/Česko - Livesport.cz"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha injury team news 2026-12-09",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "m.dongqiudi.com": 1,
+        "slavia.cz": 1,
+        "skorjet.net": 1,
+        "flashscore.com": 1
+      },
+      "titles": [
+        "Slavia Prague vs Bayern München injury report & team news — UEFA ...",
+        "SK Slavia Praha injuries and team news - 懂球帝",
+        "SK Slavia Praha | Official website"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha team news injuries",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "transfermarkt.com": 1,
+        "m.dongqiudi.com": 1,
+        "sportsdunia.com": 1,
+        "skorjet.net": 1
+      },
+      "titles": [
+        "SK Slavia Prague - Suspensions and injuries | Transfermarkt",
+        "SK Slavia Praha injuries and team news - 懂球帝",
+        "SK Slavia Praha injury report & injured list | Daily IL"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha zranění suspendace sestava",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "ruik.cz": 2,
+        "slavia.cz": 2,
+        "isport.blesk.cz": 1,
+        "livesport.cz": 1,
+        "skorjet.net": 1
+      },
+      "titles": [
+        "Slavia před Bayernem: nejméně šest opor mimo hru | iSport.cz",
+        "Fotbal: Slavia Praha - soupiska - Livesport.cz",
+        "Slavia trápí stopeři. Zranění mohou otevřít šanci pro ..."
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha recent form results",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "footballtransfers.com": 1,
+        "matchcalendar.football": 1,
+        "rezilta.com": 1,
+        "litstreak.com": 1,
+        "us.soccerway.com": 1
+      },
+      "titles": [
+        "Slavia Praha Fixtures & Results - Season 2026/2027",
+        "Slavia Praha results - recent scores and form",
+        "Slavia Praha Results, Form and Statistics - Rezilta"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha league table statistics",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "slavia.cz": 2,
+        "fbref.com": 2,
+        "uefa.com": 2,
+        "footystats.org": 1,
+        "statz.ai": 1
+      },
+      "titles": [
+        "SK Slavia Praha Stats, Form & xG | FootyStats",
+        "Tabulka A-tým | SK Slavia Praha",
+        "Slavia Praha Stats 2026/2027: Form, Record and League Table"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha fotbal aktuální zprávy",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "livesport.cz": 2,
+        "slavia.cz": 2,
+        "fotbalzpravy.cz": 2,
+        "efotbal.cz": 1,
+        "eurofotbal.cz": 1
+      },
+      "titles": [
+        "Fotbal: Slavia Praha - zprávy - Livesport.cz",
+        "SK Slavia Praha | Oficiální webové stránky",
+        "Slavia Praha dnes online ⚽ program zápasů, výsledky, aktuality ..."
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha league table position",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "goal.com": 2,
+        "tribuna.com": 2,
+        "slavia.cz": 2,
+        "365scores.com": 1,
+        "sportsdunia.com": 1
+      },
+      "titles": [
+        "Slavia Prague Tables & Standings - 2026/2027 | Goal.com",
+        "SK Slavia Prague Standings & Table - Tribuna.com",
+        "Tabulka A-tým | SK Slavia Praha"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Slavia Praha official club website",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "slavia.cz": 2,
+        "en.slavia.cz": 2,
+        "sk-slavia.cz": 1,
+        "hc-slavia.cz": 1,
+        "slavista.cz": 1
+      },
+      "titles": [
+        "SK Slavia Praha | Oficiální webové stránky",
+        "SK Slavia Praha | Official website",
+        "SK Slavia Praha"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Slavia Praha poslední výsledky forma",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "livesport.cz": 2,
+        "slavia.cz": 2,
+        "fotmob.com": 1,
+        "flashscore.sk": 1,
+        "livesport.com": 1
+      },
+      "titles": [
+        "Slavia Prague - poslední zápasy, výsledky a program",
+        "Fotbal: Slavia Praha - výsledky - Livesport.cz",
+        "Slavia Praha výsledky - Futbal, Česko - Flashscore.sk"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Slavia Praha recent results match history",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "slavia.cz": 2,
+        "en.slavia.cz": 2,
+        "worldfootball.net": 1,
+        "matchcalendar.football": 1,
+        "rezilta.com": 1
+      },
+      "titles": [
+        "Match history | SK Slavia Praha",
+        "Slavia Praha 2026/2027: All Matches & Results | worldfootball.net",
+        "Matches » SK Slavia Praha"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Slavia Praha recent form statistics",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "footystats.org": 2,
+        "slavia.cz": 1,
+        "statz.ai": 1,
+        "us.soccerway.com": 1,
+        "fbref.com": 1
+      },
+      "titles": [
+        "SK Slavia Praha Stats, Form & xG | FootyStats",
+        "Statistiky A-tým | SK Slavia Praha",
+        "Slavia Praha Stats 2026/2027: Form, Record and League Table"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Slavia Praha last 5 matches results",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "statmuse.com": 2,
+        "footballtransfers.com": 1,
+        "en.slavia.cz": 1,
+        "vavel.com": 1,
+        "skorjet.net": 1
+      },
+      "titles": [
+        "Slavia Praha Fixtures & Results - Season 2026/2027",
+        "Slavia Prague Last 5 Matches | StatMuse",
+        "Slavia Prague Last 5 Match Score | StatMuse"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    }
+  ]
+}

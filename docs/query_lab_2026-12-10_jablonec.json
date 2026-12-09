@@ -1,0 +1,430 @@
+{
+  "teams": [
+    "Jablonec",
+    "Bohemians 1905"
+  ],
+  "competition": "Chance Liga",
+  "language": "cs-CZ",
+  "results": [
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Jablonec zranění marodka kdo chybí",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "m.dongqiudi.com": 2,
+        "liberecka.drbna.cz": 2,
+        "seznamzpravy.cz": 1,
+        "novinky.cz": 1,
+        "blesk.cz": 1
+      },
+      "titles": [
+        "Gigant v nesnázích. Bayern tíží zranění hvězd i skandál s ...",
+        "Pád na náledí: Kdo platí odškodné po zranění a co doložit",
+        "Zranění a absence Zemplín Michalovce: marodka, kdo chybí a návrat ..."
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Jablonec injuries",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "transfermarkt.com": 1,
+        "skorjet.net": 1,
+        "sportsdunia.com": 1,
+        "scorestv.com": 1
+      },
+      "titles": [
+        "FK Jablonec - Suspensions and injuries | Transfermarkt",
+        "Jablonec Injured and Suspended Players List - Skorjet",
+        "Jablonec Injuries | Full Injury List, Player return dates & Latest News"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Jablonec team news Bohemians Praha 1905",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "bohemians.cz": 2,
+        "eurofotbal.cz": 2,
+        "sofascore.com": 1,
+        "fotmob.com": 1,
+        "besoccer.com": 1
+      },
+      "titles": [
+        "Oficiální webové stránky Bohemians Praha 1905",
+        "FK Jablonec vs Bohemians Praha 1905 live score, H2H and lineups | Sofascore",
+        "Preview: Bohemians vs. Jablonec | Bohemians Praha 1905"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Jablonec official injury update",
+      "type": "PRIMARY",
+      "count": 10,
+      "top_domains": {
+        "fkjablonec.cz": 2,
+        "dailyil.com": 2,
+        "transfermarkt.com": 1,
+        "skorjet.net": 1,
+        "sportsdunia.com": 1
+      },
+      "titles": [
+        "FK Jablonec - Suspensions and injuries | Transfermarkt",
+        "Jablonec Injured and Suspended Players List - Skorjet",
+        "Jablonec Injuries | Full Injury List, Player return dates & Latest News"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Jablonec omluvenky suspendace sestava",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "fkjablonec.cz": 3,
+        "livesport.cz": 2,
+        "mestojablonec.cz": 2,
+        "zsjablonecnj.cz": 1,
+        "jablonecky.denik.cz": 1
+      },
+      "titles": [
+        "Omluvenky - ZŠ, MŠ a ZUŠ Jablonec nad Jizerou",
+        "Oficiální stránky fotbalového klubu FK Jablonec, dlouholetého ...",
+        "Jablonec - Pardubice 29.11.2026 Sestavy - Livesport.cz"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Jablonec injury news",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "skorjet.net": 2,
+        "sportsdunia.com": 1,
+        "transfermarkt.com": 1,
+        "dailyil.com": 1,
+        "scorestv.com": 1
+      },
+      "titles": [
+        "Jablonec Injuries | Full Injury List, Player return dates & Latest News",
+        "FK Jablonec - Suspensions and injuries | Transfermarkt",
+        "Jablonec Injured and Suspended Players List - Skorjet"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Jablonec injury update 2026-12-09",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "injuriesandsuspensions.com": 2,
+        "dailyil.com": 2,
+        "sportsdunia.com": 1,
+        "transfermarkt.com": 1,
+        "skorjet.net": 1
+      },
+      "titles": [
+        "Jablonec Injuries | Full Injury List, Player return dates & Latest News",
+        "Champions League injury report · 9 December 2026 (9 matches)",
+        "FK Jablonec - Suspensions and injuries | Transfermarkt"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Jablonec unavailable players",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "transfermarkt.com": 2,
+        "skorjet.net": 1,
+        "sportsdunia.com": 1,
+        "playmakerstats.com": 1,
+        "leagueday.app": 1
+      },
+      "titles": [
+        "Jablonec Injured and Suspended Players List - Skorjet",
+        "FK Jablonec - Suspensions and injuries | Transfermarkt",
+        "FK Jablonec - Absences | Transfermarkt"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec fotbal tabulka Chance Liga",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "chanceliga.cz": 2,
+        "livesport.cz": 2,
+        "jablonecky.denik.cz": 2,
+        "fotbalzpravy.cz": 1,
+        "ruik.cz": 1
+      },
+      "titles": [
+        "Tabulka - Chance Liga",
+        "Chance Liga 2026/2027 tabulka - Fotbal/Česko - Livesport.cz",
+        "FK Jablonec dnes ⚽ program a výsledky | FotbalZpravy.cz"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec injury team news 2026-12-09",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "skorjet.net": 1,
+        "sportsdunia.com": 1,
+        "transfermarkt.com": 1,
+        "football-lineups.com": 1
+      },
+      "titles": [
+        "Jablonec Injured and Suspended Players List - Skorjet",
+        "FK Jablonec injury report & injured list | Daily IL",
+        "Jablonec Injuries | Full Injury List, Player return dates & Latest News"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec team news injuries",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "dailyil.com": 2,
+        "skorjet.net": 1,
+        "sportsdunia.com": 1,
+        "transfermarkt.com": 1,
+        "scorestv.com": 1
+      },
+      "titles": [
+        "Jablonec Injured and Suspended Players List - Skorjet",
+        "Jablonec Injuries | Full Injury List, Player return dates & Latest News",
+        "FK Jablonec injury report & injured list | Daily IL"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec zranění suspendace sestava",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "fkjablonec.cz": 2,
+        "livesport.cz": 2,
+        "jablonecky.denik.cz": 2,
+        "cnn.iprima.cz": 1,
+        "isport.blesk.cz": 1
+      },
+      "titles": [
+        "Oficiální stránky fotbalového klubu FK Jablonec, dlouholetého ...",
+        "Jana Hanuše čeká vyšetření, Nassim Innocenti je zpět v tréninku",
+        "Fotbal: Jablonec - soupiska - Livesport.cz"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec recent form results",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "flashscore.com": 2,
+        "litstreak.com": 1,
+        "us.soccerway.com": 1,
+        "livescore.com": 1,
+        "fkjablonec.cz": 1
+      },
+      "titles": [
+        "Jablonec results, recent form & streaks 2026 | LitStreak",
+        "Jablonec stats, results, fixtures & transfers | Soccerway",
+        "Jablonec live scores, results, fixtures, Trabzonspor v Jablonec live ..."
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec league table statistics",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "fkjablonec.cz": 2,
+        "tribuna.com": 1,
+        "fbref.com": 1,
+        "statz.ai": 1,
+        "goal.com": 1
+      },
+      "titles": [
+        "FK Jablonec Standings & Table - Tribuna.com",
+        "Statistiky - FK Jablonec",
+        "Jablonec Stats, Czech First League | FBref.com"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec fotbal aktuální zprávy",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "fkjablonec.cz": 2,
+        "livesport.cz": 2,
+        "eurofotbal.cz": 2,
+        "efotbal.cz": 1,
+        "fotbalzpravy.cz": 1
+      },
+      "titles": [
+        "Oficiální stránky fotbalového klubu FK Jablonec, dlouholetého ...",
+        "NOVINKY - FK Jablonec",
+        "Jablonec - zprávy, články, rozhovory | eFotbal.cz"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec league table position",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "goal.com": 2,
+        "tribuna.com": 2,
+        "fkjablonec.cz": 2,
+        "flashscore.com": 1,
+        "scorestv.com": 1
+      },
+      "titles": [
+        "Jablonec Tables & Standings - 2026/2027 | Goal.com",
+        "FK Jablonec Standings & Table - Tribuna.com",
+        "FK Jablonec Standings Czech Republic: Chance League 2025/2026"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Jablonec official club website",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "fkjablonec.cz": 5,
+        "fanshop.fkjablonec.cz": 1,
+        "jablonec.com": 1,
+        "en.wikipedia.org": 1,
+        "facebook.com": 1
+      },
+      "titles": [
+        "Oficiální stránky fotbalového klubu FK Jablonec, dlouholetého ...",
+        "Oficiální fanshop FK Jablonec",
+        "The Jablonec Football Club (FK Jablonec) - Informační centrum ..."
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Jablonec poslední výsledky forma",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "livesport.cz": 2,
+        "fkjablonec.cz": 2,
+        "scoreslive.cz": 2,
+        "footballfanager.com": 1,
+        "fotmob.com": 1
+      },
+      "titles": [
+        "Fotbal: Jablonec - výsledky - Livesport.cz",
+        "Jablonec - výsledky, program zápasů, Trabzonspor - Jablonec live ...",
+        "FK Jablonec: tipy, zápasy a výsledky | FootballFanager"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Jablonec recent results match history",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "flashscore.com": 2,
+        "litstreak.com": 1,
+        "vavel.com": 1,
+        "footballtransfers.com": 1,
+        "matchcalendar.football": 1
+      },
+      "titles": [
+        "Jablonec results - Football, Czech Republic - Flashscore.com",
+        "Jablonec results, recent form & streaks 2026 | LitStreak",
+        "FK Jablonec results 2026/27: latest matches of the season"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Jablonec recent form statistics",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "betinum.com": 1,
+        "footystats.org": 1,
+        "statz.ai": 1,
+        "btfstats.com": 1,
+        "us.soccerway.com": 1
+      },
+      "titles": [
+        "Jablonec Stats, Recent Form & Match Data",
+        "FK Jablonec Stats, Form & xG | FootyStats",
+        "Jablonec Stats 2026/2027: Form, Record and League Table"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Jablonec last 5 matches results",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "flashscore.com": 2,
+        "footballtransfers.com": 1,
+        "vavel.com": 1,
+        "us.soccerway.com": 1,
+        "litstreak.com": 1
+      },
+      "titles": [
+        "Jablonec results - Football, Czech Republic - Flashscore.com",
+        "Jablonec Fixtures & Results - Season 2026/2027",
+        "FK Jablonec results 2026/27: latest matches of the season"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    }
+  ]
+}

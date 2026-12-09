@@ -1,0 +1,432 @@
+{
+  "teams": [
+    "SK Artis Brno",
+    "FC Banik Ostrava"
+  ],
+  "competition": "Chance Liga",
+  "language": "cs-CZ",
+  "results": [
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Artis Brno zranění marodka kdo chybí",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "brnensky.denik.cz": 2,
+        "artisbrno.cz": 2,
+        "isport.blesk.cz": 1,
+        "cs.wikipedia.org": 1,
+        "seznam.cz": 1
+      },
+      "titles": [
+        "Artis se dostal pod obří tlak. Nádvorník: Máme běžecký problém ...",
+        "Komise potvrdila chybu sudího Beneše, Artis Brno se zlobí | iSport.cz",
+        "SK Artis Brno | Oficiální webové stránky"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Artis Brno injuries",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "fotmob.com": 2,
+        "artisbrno.cz": 2,
+        "brnensky.denik.cz": 2,
+        "transfermarkt.co.in": 1,
+        "m.dongqiudi.com": 1
+      },
+      "titles": [
+        "SK Artis Brno - Suspensions and injuries | Transfermarkt",
+        "Artis Brno - squad, coach, injuries and positions - FotMob",
+        "SK Artis Brno | Oficiální webové stránky"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Artis Brno team news Baník Ostrava",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "livesport.cz": 2,
+        "forzafootball.com": 2,
+        "fotmob.com": 2,
+        "artisbrno.cz": 2,
+        "eurofotbal.cz": 1
+      },
+      "titles": [
+        "Artis Brno - Baník Ostrava LIVE 12.12.2026 | Fotbal - Livesport",
+        "Reportáž ze zápasu Baník Ostrava - Artis Brno: statistiky ...",
+        "Sestavy Artis Brno - Baník Ostrava, Chance Liga 2026, Czechia"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Artis Brno official injury update",
+      "type": "PRIMARY",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "brnensky.denik.cz": 2,
+        "transfermarkt.co.in": 1,
+        "m.dongqiudi.com": 1,
+        "injuriesandsuspensions.com": 1
+      },
+      "titles": [
+        "SK Artis Brno - Suspensions and injuries | Transfermarkt",
+        "SK Artis Brno | Oficiální webové stránky",
+        "SK Artis Brno injuries: who is injured and expected return dates | All ..."
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Artis Brno omluvenky suspendace sestava",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "eurofotbal.cz": 2,
+        "brnensky.denik.cz": 2,
+        "olomoucky.denik.cz": 1,
+        "cs.wikipedia.org": 1
+      },
+      "titles": [
+        "SK Artis Brno | Oficiální webové stránky",
+        "Artis Brno (Česko) - sestavy, soupiska klubu, sestava",
+        "Vydřený postup po penaltách | SK Artis Brno"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Artis Brno injury news",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "injuriesandsuspensions.com": 2,
+        "brnensky.denik.cz": 2,
+        "transfermarkt.co.in": 1,
+        "m.dongqiudi.com": 1
+      },
+      "titles": [
+        "SK Artis Brno - Suspensions and injuries | Transfermarkt",
+        "SK Artis Brno injuries and team news - 懂球帝",
+        "Novinky a aktuality z klubu | SK Artis Brno"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Artis Brno injury update 2026-12-09",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "injuriesandsuspensions.com": 2,
+        "livesport.cz": 2,
+        "transfermarkt.co.in": 1,
+        "facebook.com": 1
+      },
+      "titles": [
+        "SK Artis Brno | Oficiální webové stránky",
+        "Výsledky zápasů a tabulky | Xaver",
+        "SK Artis Brno - Suspensions and injuries | Transfermarkt"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "ABSENCES_HOME",
+      "query": "Artis Brno unavailable players",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "fotmob.com": 2,
+        "artisbrno.cz": 2,
+        "en.wikipedia.org": 2,
+        "forzafootball.com": 1,
+        "brnensky.denik.cz": 1
+      },
+      "titles": [
+        "Absentující hráči - Artis Brno | Forza Football",
+        "Viktoria Plzeň vs Artis Brno - live score, predicted lineups ... - FotMob",
+        "SK Artis Brno | Oficiální webové stránky"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno fotbal tabulka Chance Liga",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "eurofotbal.cz": 2,
+        "chanceliga.cz": 2,
+        "ruik.cz": 1,
+        "artisbrno.cz": 1,
+        "livesport.cz": 1
+      },
+      "titles": [
+        "Tabulka SK Artis Brno 2026/2027 - aktuální pořadí v soutěžích",
+        "Výsledky zápasů a tabulky | SK Artis Brno",
+        "Chance Liga 2026/2027 tabulka - Fotbal/Česko - Livesport.cz"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno injury team news 2026-12-09",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "injuriesandsuspensions.com": 2,
+        "artisbrno.cz": 2,
+        "brnensky.denik.cz": 2,
+        "m.dongqiudi.com": 1,
+        "transfermarkt.co.in": 1
+      },
+      "titles": [
+        "SK Artis Brno injuries and team news - 懂球帝",
+        "Zbrojovka Brno vs SK Artis Brno - Injuries & Suspensions",
+        "1. Liga injury report · 5 December 2026 (4 matches)"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno team news injuries",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "injuriesandsuspensions.com": 2,
+        "artisbrno.cz": 2,
+        "m.dongqiudi.com": 1,
+        "transfermarkt.co.in": 1,
+        "fotmob.com": 1
+      },
+      "titles": [
+        "SK Artis Brno injuries and team news - 懂球帝",
+        "SK Artis Brno - Suspensions and injuries | Transfermarkt",
+        "Artis Brno - squad, coach, injuries and positions - FotMob"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno zranění suspendace sestava",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "brnensky.denik.cz": 2,
+        "eurofotbal.cz": 2,
+        "olomoucky.denik.cz": 1,
+        "brnenska.drbna.cz": 1
+      },
+      "titles": [
+        "Za chvíli začínáme. Zde je sestava proti Slavii | SK Artis Brno",
+        "Artis řeší široký kádr i vážné zranění beka. Potřebujeme ...",
+        "Artis Brno (Česko) - sestavy, soupiska klubu, sestava"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno recent form results",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "litstreak.com": 2,
+        "predictz.com": 2,
+        "artisbrno.cz": 2,
+        "flashscore.com": 2,
+        "us.soccerway.com": 1
+      },
+      "titles": [
+        "Artis Brno stats, results, fixtures & transfers | Soccerway",
+        "Artis Brno results, recent form & streaks 2026 | LitStreak",
+        "SK Artis Brno 2025/2026 Season Results, Form and League Position"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno league table statistics",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "soccerstats.com": 2,
+        "tribuna.com": 2,
+        "artisbrno.cz": 2,
+        "365scores.com": 1,
+        "fotmob.com": 1
+      },
+      "titles": [
+        "Artis Brno statistics, latest results, table and form 2026/2027",
+        "Artis Standings & Table - Tribuna.com",
+        "Artis Brno: Table & Standings - Football - 365Scores"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno fotbal aktuální zprávy",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "livesport.cz": 2,
+        "artisbrno.cz": 2,
+        "eurofotbal.cz": 2,
+        "facebook.com": 2,
+        "efotbal.cz": 1
+      },
+      "titles": [
+        "Artis Brno zprávy | Fotbal - Livesport zprávy",
+        "SK Artis Brno | Oficiální webové stránky",
+        "Fotbal: Artis Brno - zprávy - Livesport.cz"
+      ],
+      "unresponsive_engines": [
+        "['wikipedia', 'timeout']"
+      ],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno league table position",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "tribuna.com": 2,
+        "artisbrno.cz": 2,
+        "365scores.com": 1,
+        "prognosist.com": 1,
+        "insoccer.com": 1
+      },
+      "titles": [
+        "Artis Brno: Table & Standings - Football - 365Scores",
+        "Artis Standings & Table - Tribuna.com",
+        "Artis Standings Czech Republic: Chance League 2026/2027"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE_HOME",
+      "query": "Artis Brno official club website",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "id.artisbrno.cz": 2,
+        "skartis.cz": 1,
+        "facebook.com": 1,
+        "fanshop.artisbrno.cz": 1
+      },
+      "titles": [
+        "SK Artis Brno | Oficiální webové stránky",
+        "Klub | SK Artis Brno",
+        "SK Artis Brno"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Artis Brno poslední výsledky forma",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "livesport.cz": 2,
+        "scoreslive.cz": 1,
+        "forzafootball.com": 1,
+        "eurofotbal.cz": 1
+      },
+      "titles": [
+        "Výsledky zápasů a tabulky | SK Artis Brno",
+        "Fotbal: Artis Brno - výsledky - Livesport.cz",
+        "Artis Brno: zápasy, výsledky a tabulka"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Artis Brno recent results match history",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "flashscore.com": 2,
+        "worldfootball.net": 1,
+        "predictz.com": 1,
+        "litstreak.com": 1
+      },
+      "titles": [
+        "SK Artis Brno 2026/2027: All Matches & Results | worldfootball.net",
+        "Výsledky zápasů a tabulky | SK Artis Brno",
+        "Artis Brno results - Football, Czech Republic - Flashscore.com"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Artis Brno recent form statistics",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "soccerstats.com": 2,
+        "us.soccerway.com": 1,
+        "betinum.com": 1,
+        "soccerway.com": 1,
+        "final3rd.io": 1
+      },
+      "titles": [
+        "Artis Brno stats, results, fixtures & transfers | Soccerway",
+        "Artis Brno statistics, latest results, table and form 2026/2027",
+        "Artis Brno statistics, latest results, table and form 2025/2026"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "FORM_HOME",
+      "query": "Artis Brno last 5 matches results",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "artisbrno.cz": 2,
+        "flashscore.com": 2,
+        "us.soccerway.com": 1,
+        "xscores.com": 1,
+        "futbol24.com": 1
+      },
+      "titles": [
+        "Výsledky zápasů a tabulky | Xaver",
+        "Výsledky zápasů a tabulky | SK Artis Brno",
+        "Artis Brno results - Football, Czech Republic - Flashscore.com"
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    }
+  ]
+}
