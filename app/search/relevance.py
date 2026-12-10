@@ -30,6 +30,13 @@ def _team_forms(name: str) -> list[str]:
 # Kontextová slova odlišující fotbalový obsah od jiných témat (běhy 117–124:
 # "Sigma" klubu Sigma Olomouc splynul se značkou fotooptiky sigma-global.com / sigmabenelux.com,
 # 228 falešných claims z 511). Gated je jen tokenová shoda; celý název klubu se přijímá vždy.
+#
+# Běh 19. kola (10. 12. 2026, runs 133–140, docs/live_run_20261210b.md): jednoznačné
+# jedno slabé slovo nestačí — živý snippet sigma-global.com obsahoval běžné slovo
+# "lineup" ("Explore our lineup of lenses") a dostal kredit 0.25; sigma.bike/sigma.nl
+# (kola/produkty) a fr.wikipedia (řecké písmeno) prošly stejně. Proto dvouúrovňový
+# model: silné jednoznačné tokeny stačí samy, slabé (výjimečně i nefotbalové —
+# "match" v "perfect match", "kolo" u kol, "lineup" v e-shopu) teprve 2 různé.
 FOOTBALL_CONTEXT_TOKENS = frozenset({
     "fotbal", "fotbalovy", "football", "soccer", "liga", "league", "gol", "golu", "goly",
     "goal", "goals", "sestava", "lineup", "lineups", "tabulka", "standings", "kolo",
@@ -37,10 +44,32 @@ FOOTBALL_CONTEXT_TOKENS = frozenset({
     "vyhra", "prohra", "remiza", "turnaj", "stadion", "stadium", "kapitan",
 })
 
+FOOTBALL_STRONG_CONTEXT_TOKENS = frozenset({
+    "fotbal", "fotbalovy", "football", "soccer", "gol", "golu", "goly", "sestava",
+    "zapas", "utkani", "brankar", "goalkeeper", "strelec", "remiza", "stadion", "stadium",
+})
+# České kmeny, které smí matchovat i ohebné tvary ("remizovala", "sestavou",
+# "brankářem", "fotbalzpravy.cz")– jen pro jednoznačně fotbalové tokeny.
+FOOTBALL_STRONG_STEMS = frozenset({"fotbal", "brankar", "remiza", "sestava", "zapas", "utkani", "stadion", "strelec"})
+FOOTBALL_WEAK_CONTEXT_TOKENS = frozenset(FOOTBALL_CONTEXT_TOKENS - FOOTBALL_STRONG_CONTEXT_TOKENS)
+
 
 def has_football_context(text: str) -> bool:
-    """Obsahuje text aspoň jedno fotbalové kontextové slovo (bez diakritiky)?"""
-    return any(re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", text) for token in FOOTBALL_CONTEXT_TOKENS)
+    """Obsahuje text spolehlivý fotbalový kontext (bez diakritiky)?
+
+    Silné tokeny (fotbal, brankar, sestava, ...) stačí samy — včetně tvarov
+    se stejným kmenem. Slabé (match, kolo, lineup, liga, ...) musí být
+    přítomy aspoň 2 různé, jinak je jen šum běžné angličtiny/češtiny.
+    """
+    words = set(re.findall(r"[a-z0-9]+", text or ""))
+    if not words:
+        return False
+    if words & FOOTBALL_STRONG_CONTEXT_TOKENS:
+        return True
+    for stem in FOOTBALL_STRONG_STEMS:
+        if any(word.startswith(stem) for word in words):
+            return True
+    return len(words & FOOTBALL_WEAK_CONTEXT_TOKENS) >= 2
 
 
 def _team_match(text: str, name: str) -> tuple[bool, bool]:

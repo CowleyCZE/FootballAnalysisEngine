@@ -66,3 +66,57 @@ def test_team_mention_prefilter_drops_optics_results():
     assert mentions_any_team(OPTICS_BENELUX, ["Sigma Olomouc"]) is False
     assert mentions_any_team(FOOTBALL_TOKEN_ONLY, ["Sigma Olomouc"]) is True
     assert mentions_any_team(CZECH_REPORT, ["Sigma Olomouc"]) is True
+
+
+# --- Beh 19. kola (10. 12. 2026, runs 133-140, docs/live_run_20261210b.md):
+# zivy snippet sigma-global.com obsahoval bezne slovo "lineup" a token "sigma"
+# dostal kredit 0.25; sigma.bike ("kolo"), sigma.nl a sigmacoatings.com
+# ("perfect match") prosly stejne. Jeden slaby token therefore nestaci.
+
+LINEUP_OPTICS = _res(
+    "Discover Sigma's wide range of lenses",
+    "Explore our lineup of the latest mirrorless-dedicated lenses, from macro to telephoto.",
+    "https://www.sigma-global.com/en/lenses",
+)
+BIKE = _res(
+    "Kola a příslušenství",
+    "Silniční kolo a horské kolo pro závodníky.",
+    "https://sigma.bike/",
+)
+PAINT = _res(
+    "Sigma Coatings",
+    "Perfect colour match for professional painters.",
+    "https://www.sigmacoatings.com/",
+)
+WIKI_LETTER = _res(
+    "Sigma - Wikipédia",
+    "Pour les articles homonymes, voir Sigma (homonymie). Versions modernes de la lettre grecque sigma.",
+    "https://fr.wikipedia.org/wiki/Sigma",
+)
+TWO_WEAK_TOKENS = _res(
+    "Sigma v lize: tabulka a vyhledy",
+    "Liga zverejnila novou tabulku, jedna tabulka Sigma lezi na sestupove pozici.",
+    "https://example.com/sigma-liga",
+)
+
+
+def test_single_weak_token_lineup_does_not_create_context():
+    assert calculate_identity_confidence(LINEUP_OPTICS, home_team="Sigma Olomouc") == 0.0
+
+
+def test_single_weak_token_kolo_and_match_do_not_create_context():
+    assert calculate_identity_confidence(BIKE, home_team="Sigma Olomouc") == 0.0
+    assert calculate_identity_confidence(PAINT, home_team="Sigma Olomouc") == 0.0
+
+
+def test_wiki_greek_letter_page_is_rejected():
+    assert calculate_identity_confidence(WIKI_LETTER, home_team="Sigma Olomouc") == 0.0
+
+
+def test_two_distinct_weak_tokens_create_context():
+    assert calculate_identity_confidence(TWO_WEAK_TOKENS, home_team="Sigma Olomouc") >= 0.25
+
+
+def test_team_mention_prefilter_drops_live_optics_snippet():
+    assert mentions_any_team(LINEUP_OPTICS, ["Sigma Olomouc"]) is False
+    assert mentions_any_team(BIKE, ["Sigma Olomouc"]) is False
