@@ -18,10 +18,8 @@ server:
   image_proxy: false
   secret_key: managed-by-SEARXNG_SECRET-environment
 engines:
-- name: yahoo
-  disabled: true
-- name: duckduckgo
-  disabled: true
+- name: google
+  disabled: false
 - name: bing
   disabled: false
 - name: wikipedia
