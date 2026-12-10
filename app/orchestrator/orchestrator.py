@@ -282,6 +282,12 @@ class MasterOrchestrator:
 
     def start_pipeline(self, match_id: int, data_cutoff_at: Optional[datetime] = None) -> str:
         """Spustí pipeline pro existující zápas: Match Identity → Research Planner → Jobs."""
+        # Živý běh 19. kola (10. 12. 2026, match_id 983–990): volání bez explicitního
+        # cutoffu uložilo do pipeline_runs NULL a všech 112 RESEARCH jobů pak
+        # selhalo v research_workeru na "data_cutoff_at is missing or invalid".
+        # API i menu cutoff na teď defaultují ("vše známé do teď") — sjednoceno i zde.
+        if data_cutoff_at is None:
+            data_cutoff_at = datetime.now(timezone.utc)
         match_identity = self._get_match_identity_from_id(match_id, data_cutoff_at=data_cutoff_at)
         if not match_identity:
             conn = sqlite3.connect(self.db_path)

@@ -32,6 +32,19 @@ def test_01_create_pipeline(test_db):
     assert "M123" in run_id
 
 
+def test_01b_start_pipeline_defaults_cutoff_to_now(test_db):
+    orc = MasterOrchestrator(db_path=test_db)
+    run_id = orc.start_pipeline(123)
+    with sqlite3.connect(test_db) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT data_cutoff_at FROM pipeline_runs WHERE run_id = ?", (run_id,)
+        ).fetchone()
+    assert row["data_cutoff_at"], "pipeline_runs.data_cutoff_at nesmi byt NULL"
+    parsed = datetime.fromisoformat(row["data_cutoff_at"])
+    assert parsed.tzinfo is not None
+
+
 def test_02_automatic_job_creation(test_db):
     orc = MasterOrchestrator(db_path=test_db)
     run_id = orc.start_pipeline(123)

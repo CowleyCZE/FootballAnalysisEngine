@@ -70,20 +70,23 @@ def test_master_orchestrator_get_match_identity_explicit_cutoff(orch_db):
     assert identity.data_cutoff_at == cutoff
 
 
-def test_research_tasks_and_job_payloads_preserve_missing_cutoff(orch_db):
+def test_research_tasks_and_job_payloads_get_default_cutoff(orch_db):
+    """Živý běh 19. kola (10. 12. 2026): start_pipeline bez cutoffu dřív uložil NULL
+    a všechny RESEARCH joby pak selhaly v research_workeru. Nyní se cutoff defaultuje
+    na teď (stejně jako API i menu)."""
     orch = MasterOrchestrator(db_path=orch_db)
-    run_id = orch.start_pipeline(10, data_cutoff_at=None)
+    run_id = orch.start_pipeline(10)
 
     with sqlite3.connect(orch_db) as conn:
         conn.row_factory = sqlite3.Row
         task = conn.execute("SELECT data_cutoff_at FROM research_tasks WHERE run_id = ?", (run_id,)).fetchone()
         job = conn.execute("SELECT payload_json FROM jobs WHERE run_id = ?", (run_id,)).fetchone()
 
-    assert task["data_cutoff_at"] is None
+    assert task["data_cutoff_at"] is not None
     payload = json.loads(job["payload_json"])
-    assert payload.get("data_cutoff_at") is None
-    assert payload.get("cutoff_datetime") is None
-    assert payload.get("cutoff") is None
+    assert payload.get("data_cutoff_at") is not None
+    assert payload.get("cutoff_datetime") is not None
+    assert payload.get("cutoff") is not None
 
 
 def test_missing_cutoff_cannot_lead_to_completed(orch_db):
@@ -260,9 +263,11 @@ def test_concurrent_runs_same_match_different_cutoffs(orch_db):
 
 def test_missing_cutoff_transition_to_unresolved_despite_audit_complete(orch_db):
     orch = MasterOrchestrator(db_path=orch_db)
-    run_id = orch.start_pipeline(10, data_cutoff_at=None)
-
+    run_id = orch.start_pipeline(10)
+    # NULL cutoff se již nezapíše ze start_pipeline (default je teď), ochrana
+    # UNRESOLVED zůstává – simulujeme poškození/zásah přímo v DB.
     with sqlite3.connect(orch_db) as conn:
+        conn.execute("UPDATE pipeline_runs SET data_cutoff_at = NULL WHERE run_id = ?", (run_id,))
         conn.execute("UPDATE pipeline_runs SET state = 'AUDITING' WHERE run_id = ?", (run_id,))
         audit_res = {"status": "AUDIT_COMPLETE", "audit_score": 1.0, "issues": []}
         conn.execute(
