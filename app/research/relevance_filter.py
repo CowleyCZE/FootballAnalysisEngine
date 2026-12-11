@@ -11,6 +11,8 @@ import re
 import unicodedata
 from typing import Iterable
 
+from app.search.relevance import has_football_context as has_two_tier_football_context
+
 
 def _fold(value: str) -> str:
     text = unicodedata.normalize("NFKD", str(value or ""))
@@ -20,6 +22,11 @@ def _fold(value: str) -> str:
 # Samostatné slovo, které samo o sobě klub neidentifikuje (město/historie/jiný klub se stejným názvem).
 AMBIGUOUS_TOKENS = frozenset({
     "sparta", "slavia", "dukla", "banik", "slovan", "bohemians", "spartak", "viktoria", "praha", "prague",
+    # Běh 141 (11. 12. 2026, docs/live_run_20261211c.md): značka fotooptiky "Sigma"
+    # splynula s klubem Sigma Olomouc — 14 falešných claims prošly i po dvouúrovňové
+    # opravě 809089b, protože jednoslovná forma z entity_forms pustila crawlerovaný
+    # obsah sigma-global.com atd. bez fotbalového kontextu.
+    "sigma",
 })
 
 # Fotbalový kontext (bez diakritiky). Záměrně ne anglické „league“ (Peloponnesian League).
@@ -134,11 +141,24 @@ def has_football_context(folded_text: str) -> bool:
     return any(marker in folded_text for marker in FOOTBALL_CONTEXT)
 
 
+def _has_document_football_context(folded_text: str) -> bool:
+    """Fotbalový kontext dokumentu: původní fráze NEBO dvouúrovňové tokeny ze search vrstvy.
+
+    Dvouúrovňový model (app/search/relevance.py, běh 19. kola) je přísnější — jedno slabé
+    slovo ("lineup" v e-shopu, "kolo" u kol, "match" v "perfect match") kontext nevytvoří.
+    Původní fráze zůstávají zachované (uefa, kickoff, chance liga, …), aby nedocházelo
+    k regresi u dokumentů, které je prošly dřív.
+    """
+    return has_football_context(folded_text) or has_two_tier_football_context(folded_text)
+
+
 def document_mentions_entity(haystack: str, forms: Iterable[str]) -> bool:
     """Je dokument o klubu z úkolu?
 
-    Jednoznačný tvar (např. „sparta praha“, „slovacko“) stačí. Jen víceznačný tvar („sparta“)
-    projde, jen když je ve fotbalovém kontextu a text není o starověké historii.
+    Jednoznačný tvar (např. „sparta praha“, „slovacko“) stačí. Víceznačný jednoslovný tvar
+    („sparta“, „sigma“ — kolize se značkami, běh 141: 14 falešných claims) projde jen
+    v unifikovaném fotbalovém kontextu (původní fráze ∪ dvouúrovňové tokeny ze search
+    vrstvy) a text nesmí být o starověké historii.
     """
     folded = _fold(haystack)
     matched = [f for f in forms if f and f in folded]
@@ -148,7 +168,7 @@ def document_mentions_entity(haystack: str, forms: Iterable[str]) -> bool:
         return True
     if ancient_marker_count(folded) >= 2:
         return False
-    return has_football_context(folded)
+    return _has_document_football_context(folded)
 
 
 # Zkratky záhlaví tabulek (Pld W D L GF GA GD Pts…): 4 a více různých v jedné větě = tabulka, ne tvrzení.

@@ -32,6 +32,11 @@ NOISE_DOMAINS = (
     "sportsdunia.com", "footballuser.com", "futbor.com", "skorjet.net",
     # Běh M976_c93f (1. 11. 2026): hry, čínské diskusní fórum, cheaty/mody (nefotbalové weby v logách crawleru).
     "poki.com", "zhihu.com", "wemod.com", "wemod.fun", "wemod.store",
+    # Běh 141 (11. 12. 2026, docs/live_run_20261211c.md, rozhodnutí uživatele — varianta A):
+    # kolize značky "Sigma" s klubem Sigma Olomouc — korporátní/produktové domény nefotbalových
+    # firem (fotooptika, nápoje n/a Benelux, kola, barvy). Blokace na úrovni sportovního filtru
+    # i source_selectoru; deterministická záruka vedle kontextové heuristiky document_mentions_entity.
+    "sigma-global.com", "sigmabenelux.com", "sigma.nl", "sigmacoatings.com", "sigma.bike",
 )
 # Štítky hostitele (první část domény) typické pro e-shopy a prodej vstupenek.
 NOISE_HOST_LABEL_PREFIXES = ("fanshop", "eshop", "e-shop", "shop", "tickets", "ticket", "vstupenky")

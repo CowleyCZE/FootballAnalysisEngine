@@ -4,6 +4,7 @@ from typing import List, Dict, Any, Optional, Iterable
 from app.research.models import Evidence
 from app.research.relevance_filter import document_mentions_entity, sentence_is_relevant
 from app.research.topic_terms import get_topic_terms
+from app.search.sport_filter import is_noise_domain
 from app.statistics.history_autofill import ALIASES_FILE, _load_aliases, canonical_team_key, resolve_team_key
 
 MAX_EVIDENCE_PER_DOCUMENT = 40
@@ -95,6 +96,10 @@ class EvidenceExtractor:
         doc_id = doc.get("document_id")
 
         if not text:
+            return []
+        if is_noise_domain(url):
+            # Obranná hloubka (běh 141, rozhodnutí uživatele — varianta A): blokované domény
+            # značek (sigma-global.com, …) nesmí dát evidence ani z legacy/duplikovaných dokumentů.
             return []
 
         forms = entity_forms(entities or [])
