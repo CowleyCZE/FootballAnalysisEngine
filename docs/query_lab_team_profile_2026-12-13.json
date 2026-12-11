@@ -1,0 +1,502 @@
+{
+  "teams": [
+    "SK Sigma Olomouc"
+  ],
+  "competition": "Chance Liga",
+  "language": "cs-CZ",
+  "results": [
+    {
+      "domain": "TEAM_PROFILE",
+      "query": "Sigma Olomouc fotbal tabulka výsledky",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "livesport.cz": 2,
+        "sigmafotbal.cz": 2,
+        "ruik.cz": 2,
+        "scoreslive.cz": 1,
+        "eurofotbal.cz": 1
+      },
+      "titles": [
+        "Sigma Olomouc tabulka - Fotbal, Česko - Livesport.cz",
+        "Fotbal: Sigma Olomouc - výsledky - Livesport.cz",
+        "Tabulka Chance Liga 2026/27 - SK Sigma Olomouc"
+      ],
+      "identity_pass": 9,
+      "top_results": [
+        {
+          "conf": 0.55,
+          "domain": "sigmafotbal.cz",
+          "title": "Tabulka Chance Liga 2026/27 - SK Sigma Olomouc"
+        },
+        {
+          "conf": 0.55,
+          "domain": "eurofotbal.cz",
+          "title": "Sigma Olomouc (Česko) - výsledky a rozlosování"
+        },
+        {
+          "conf": 0.55,
+          "domain": "forzafootball.com",
+          "title": "Tabulka - Sigma Olomouc | Forza Football"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE",
+      "query": "Sigma Olomouc injury team news",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "sigmafotbal.cz": 2,
+        "ooscore.com": 1,
+        "transfermarkt.com": 1,
+        "sportsdunia.com": 1,
+        "skorjet.net": 1
+      },
+      "titles": [
+        "SK Sigma Olomouc 2026-2027 Injury List - OGscore",
+        "SK Sigma Olomouc - Suspensions and injuries | Transfermarkt",
+        "Sigma Olomouc Injuries | Full Injury List, Player return dates & Latest ..."
+      ],
+      "identity_pass": 9,
+      "top_results": [
+        {
+          "conf": 0.25,
+          "domain": "ooscore.com",
+          "title": "SK Sigma Olomouc 2026-2027 Injury List - OGscore"
+        },
+        {
+          "conf": 0.25,
+          "domain": "transfermarkt.com",
+          "title": "SK Sigma Olomouc - Suspensions and injuries | Transfermarkt"
+        },
+        {
+          "conf": 0.25,
+          "domain": "sportsdunia.com",
+          "title": "Sigma Olomouc Injuries | Full Injury List, Player return dat"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE",
+      "query": "Sigma Olomouc team news statistics",
+      "type": "VERIFICATION",
+      "count": 10,
+      "top_domains": {
+        "transfermarkt.com": 2,
+        "soccerstats.com": 1,
+        "soccerway.com": 1,
+        "footystats.org": 1,
+        "sigmafotbal.cz": 1
+      },
+      "titles": [
+        "Sigma Olomouc statistics, latest results, table and form 2026/2027",
+        "Sigma Olomouc stats, results, fixtures & transfers - Soccerway",
+        "SK Sigma Olomouc - Squad statistics | Transfermarkt"
+      ],
+      "identity_pass": 9,
+      "top_results": [
+        {
+          "conf": 0.55,
+          "domain": "transfermarkt.com",
+          "title": "SK Sigma Olomouc - Club profile | Transfermarkt"
+        },
+        {
+          "conf": 0.25,
+          "domain": "soccerway.com",
+          "title": "Sigma Olomouc stats, results, fixtures & transfers - Soccerw"
+        },
+        {
+          "conf": 0.25,
+          "domain": "transfermarkt.com",
+          "title": "SK Sigma Olomouc - Squad statistics | Transfermarkt"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE",
+      "query": "Sigma Olomouc zranění suspendace sestava",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "olomoucky.denik.cz": 2,
+        "livesport.cz": 2,
+        "sigmafotbal.cz": 2,
+        "ruik.cz": 1,
+        "eurofotbal.cz": 1
+      },
+      "titles": [
+        "Sigma bude proti Zbrojovce bez stopera. Zranění hlásí návrat do ...",
+        "Fotbal: Sigma Olomouc - soupiska - Livesport.cz",
+        "Fotbal: Sigma Olomouc - přestupy - Livesport.cz"
+      ],
+      "identity_pass": 5,
+      "top_results": [
+        {
+          "conf": 0.25,
+          "domain": "livesport.cz",
+          "title": "Fotbal: Sigma Olomouc - soupiska - Livesport.cz"
+        },
+        {
+          "conf": 0.25,
+          "domain": "livesport.cz",
+          "title": "Fotbal: Sigma Olomouc - přestupy - Livesport.cz"
+        },
+        {
+          "conf": 0.25,
+          "domain": "ruik.cz",
+          "title": "Velký problém pro Sigmu. Olomouci se zranil klíčový hráč i j"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE",
+      "query": "Sigma Olomouc recent form results",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "soccerstats.com": 2,
+        "predictz.com": 2,
+        "matchcalendar.football": 1,
+        "litstreak.com": 1,
+        "flashscore.com": 1
+      },
+      "titles": [
+        "Sigma Olomouc statistics, latest results, table and form 2026/2027",
+        "Sigma Olomouc results - recent scores and form",
+        "Sigma Olomouc results, recent form & streaks 2026 | LitStreak"
+      ],
+      "identity_pass": 9,
+      "top_results": [
+        {
+          "conf": 0.25,
+          "domain": "matchcalendar.football",
+          "title": "Sigma Olomouc results - recent scores and form"
+        },
+        {
+          "conf": 0.25,
+          "domain": "litstreak.com",
+          "title": "Sigma Olomouc results, recent form & streaks 2026 | LitStrea"
+        },
+        {
+          "conf": 0.25,
+          "domain": "flashscore.com",
+          "title": "Sigma Olomouc live scores, results, fixtures, Sigma Olomouc "
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE",
+      "query": "Sigma Olomouc fotbal aktuální zprávy",
+      "type": "DISCOVERY_CS",
+      "count": 10,
+      "top_domains": {
+        "sigmafotbal.cz": 2,
+        "livesport.cz": 2,
+        "eurofotbal.cz": 2,
+        "idnes.cz": 1,
+        "efotbal.cz": 1
+      },
+      "titles": [
+        "Oficiální webové stránky týmu SK Sigma Olomouc",
+        "Fotbal: Sigma Olomouc - zprávy - Livesport.cz",
+        "Oficiální webové stránky týmu SK Sigma Olomouc"
+      ],
+      "identity_pass": 10,
+      "top_results": [
+        {
+          "conf": 0.55,
+          "domain": "idnes.cz",
+          "title": "SK Sigma Olomouc - Chance Liga 2026/2027: program, soupiska,"
+        },
+        {
+          "conf": 0.25,
+          "domain": "sigmafotbal.cz",
+          "title": "Oficiální webové stránky týmu SK Sigma Olomouc"
+        },
+        {
+          "conf": 0.25,
+          "domain": "livesport.cz",
+          "title": "Fotbal: Sigma Olomouc - zprávy - Livesport.cz"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE",
+      "query": "Sigma Olomouc league table position",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "tribuna.com": 2,
+        "sigmafotbal.cz": 1,
+        "skorjet.net": 1,
+        "transferhunt.com": 1,
+        "uefa.com": 1
+      },
+      "titles": [
+        "Sigma Olomouc Standings 2026/2027 - Tribuna.com",
+        "Sigma Olomouc Standings 2025/2026 - Tribuna.com",
+        "Tabulka Chance Liga 2026/27 - SK Sigma Olomouc"
+      ],
+      "identity_pass": 10,
+      "top_results": [
+        {
+          "conf": 0.55,
+          "domain": "sigmafotbal.cz",
+          "title": "Tabulka Chance Liga 2026/27 - SK Sigma Olomouc"
+        },
+        {
+          "conf": 0.25,
+          "domain": "tribuna.com",
+          "title": "Sigma Olomouc Standings 2026/2027 - Tribuna.com"
+        },
+        {
+          "conf": 0.25,
+          "domain": "tribuna.com",
+          "title": "Sigma Olomouc Standings 2025/2026 - Tribuna.com"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "TEAM_PROFILE",
+      "query": "Sigma Olomouc official club website",
+      "type": "DISCOVERY",
+      "count": 10,
+      "top_domains": {
+        "sigmafotbal.cz": 2,
+        "sksigma.cz": 1,
+        "hc-olomouc.cz": 1,
+        "ipaddress.com": 1,
+        "facebook.com": 1
+      },
+      "titles": [
+        "Oficiální webové stránky týmu SK Sigma Olomouc",
+        "Klub | SK Sigma Olomouc",
+        "SK Sigma"
+      ],
+      "identity_pass": 8,
+      "top_results": [
+        {
+          "conf": 0.25,
+          "domain": "sigmafotbal.cz",
+          "title": "Oficiální webové stránky týmu SK Sigma Olomouc"
+        },
+        {
+          "conf": 0.25,
+          "domain": "sigmafotbal.cz",
+          "title": "Klub | SK Sigma Olomouc"
+        },
+        {
+          "conf": 0.25,
+          "domain": "ipaddress.com",
+          "title": "Sigmafotbal.cz - Oficiální webové stránky týmu SK Sigma Olom"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "RAW",
+      "type": "RAW",
+      "query": "Sigma Olomouc soupiska Chance Liga",
+      "count": 10,
+      "top_domains": {
+        "chanceliga.cz": 2,
+        "sigmafotbal.cz": 2,
+        "en.chanceliga.cz": 2,
+        "idnes.cz": 1,
+        "livesport.cz": 1
+      },
+      "titles": [
+        "SK Sigma Olomouc - Chance Liga 2026/2027: program, soupiska, statistiky",
+        "Informace o klubu SK Sigma Olomouc | Chance Liga",
+        "Tabulka Chance Liga 2026/27 - SK Sigma Olomouc"
+      ],
+      "identity_pass": 10,
+      "top_results": [
+        {
+          "conf": 0.55,
+          "domain": "idnes.cz",
+          "title": "SK Sigma Olomouc - Chance Liga 2026/2027: program, soupiska,"
+        },
+        {
+          "conf": 0.55,
+          "domain": "chanceliga.cz",
+          "title": "Informace o klubu SK Sigma Olomouc | Chance Liga"
+        },
+        {
+          "conf": 0.55,
+          "domain": "sigmafotbal.cz",
+          "title": "Tabulka Chance Liga 2026/27 - SK Sigma Olomouc"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "RAW",
+      "type": "RAW",
+      "query": "SK Sigma Olomouc kader",
+      "count": 10,
+      "top_domains": {
+        "transfermarkt.com": 2,
+        "sigmafotbal.cz": 2,
+        "transfermarkt.us": 1,
+        "livesport.cz": 1,
+        "transfermarkt.fr": 1
+      },
+      "titles": [
+        "SK Sigma Olomouc - Detailed squad 26/27 | Transfermarkt",
+        "Oficiální webové stránky týmu SK Sigma Olomouc",
+        "SK Sigma Olomouc - Detailed squad 26/27 | Transfermarkt"
+      ],
+      "identity_pass": 9,
+      "top_results": [
+        {
+          "conf": 0.55,
+          "domain": "transfermarkt.com",
+          "title": "SK Sigma Olomouc - Club profile | Transfermarkt"
+        },
+        {
+          "conf": 0.25,
+          "domain": "transfermarkt.com",
+          "title": "SK Sigma Olomouc - Detailed squad 26/27 | Transfermarkt"
+        },
+        {
+          "conf": 0.25,
+          "domain": "sigmafotbal.cz",
+          "title": "Oficiální webové stránky týmu SK Sigma Olomouc"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "RAW",
+      "type": "RAW",
+      "query": "Sigma Olomouc fotbal tabulka Chance Liga",
+      "count": 10,
+      "top_domains": {
+        "sigmafotbal.cz": 2,
+        "livesport.cz": 2,
+        "chanceliga.cz": 2,
+        "scoreslive.cz": 1,
+        "eurofotbal.cz": 1
+      },
+      "titles": [
+        "Tabulka Chance Liga 2026/27 - SK Sigma Olomouc",
+        "Tabulka Sigma Olomouc 2026/27",
+        "Sigma Olomouc (Česko) - výsledky a rozlosování"
+      ],
+      "identity_pass": 8,
+      "top_results": [
+        {
+          "conf": 0.55,
+          "domain": "sigmafotbal.cz",
+          "title": "Tabulka Chance Liga 2026/27 - SK Sigma Olomouc"
+        },
+        {
+          "conf": 0.55,
+          "domain": "eurofotbal.cz",
+          "title": "Sigma Olomouc (Česko) - výsledky a rozlosování"
+        },
+        {
+          "conf": 0.55,
+          "domain": "sigmafotbal.cz",
+          "title": "Chance Liga 2026/27 | SK Sigma Olomouc"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "RAW",
+      "type": "RAW",
+      "query": "Sigma Olomouc transfermarkt",
+      "count": 10,
+      "top_domains": {
+        "transfermarkt.com": 6,
+        "transfermarkt.us": 2,
+        "transfermarkt.fr": 1,
+        "transfermarkt.co.in": 1
+      },
+      "titles": [
+        "SK Sigma Olomouc - Club profile | Transfermarkt",
+        "SK Sigma Olomouc - Detailed squad 26/27 | Transfermarkt",
+        "SK Sigma Olomouc - Transfers 26/27 | Transfermarkt"
+      ],
+      "identity_pass": 8,
+      "top_results": [
+        {
+          "conf": 0.55,
+          "domain": "transfermarkt.fr",
+          "title": "SK Sigma Olomouc - Profil du club | Transfermarkt"
+        },
+        {
+          "conf": 0.25,
+          "domain": "transfermarkt.com",
+          "title": "SK Sigma Olomouc - Club profile | Transfermarkt"
+        },
+        {
+          "conf": 0.25,
+          "domain": "transfermarkt.com",
+          "title": "SK Sigma Olomouc - Detailed squad 26/27 | Transfermarkt"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    },
+    {
+      "domain": "RAW",
+      "type": "RAW",
+      "query": "Sigma Olomouc sigmafotbal",
+      "count": 10,
+      "top_domains": {
+        "sigmafotbal.cz": 2,
+        "livesport.cz": 2,
+        "en.wikipedia.org": 1,
+        "facebook.com": 1,
+        "rozpis.sigmafotbal.cz": 1
+      },
+      "titles": [
+        "Oficiální webové stránky týmu SK Sigma Olomouc",
+        "Oficiální webové stránky týmu SK Sigma Olomouc",
+        "Fotbal: Sigma Olomouc - přestupy - Livesport.cz"
+      ],
+      "identity_pass": 10,
+      "top_results": [
+        {
+          "conf": 0.25,
+          "domain": "sigmafotbal.cz",
+          "title": "Oficiální webové stránky týmu SK Sigma Olomouc"
+        },
+        {
+          "conf": 0.25,
+          "domain": "sigmafotbal.cz",
+          "title": "Oficiální webové stránky týmu SK Sigma Olomouc"
+        },
+        {
+          "conf": 0.25,
+          "domain": "livesport.cz",
+          "title": "Fotbal: Sigma Olomouc - přestupy - Livesport.cz"
+        }
+      ],
+      "unresponsive_engines": [],
+      "error": null
+    }
+  ]
+}

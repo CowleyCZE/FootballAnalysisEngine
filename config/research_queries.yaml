@@ -144,8 +144,8 @@ TEAM_PROFILE_HOME:
 
 TEAM_PROFILE:
   discovery_cs:
-    - "{home_team} fotbal tabulka výsledky"
-    - "{home_team} zranění suspendace sestava"
+    - "{home_team} soupiska {competition}"
+    - "{home_team} fotbal tabulka {competition}"
     - "{home_team} fotbal aktuální zprávy"
   discovery:
     - "{home_team} injury team news"
