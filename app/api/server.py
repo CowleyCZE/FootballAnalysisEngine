@@ -1,9 +1,12 @@
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 import hmac
 import json
 import logging
 import os
 import sqlite3
+import threading
+import time
 from typing import Optional, List, Dict, Any
 
 from fastapi import FastAPI, HTTPException, Header, Depends, Request, status
@@ -27,6 +30,50 @@ app = FastAPI(
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _configure_cors(target_app, origins: List[str]) -> None:
+    """TODO bod 41: volitelný CORS allowlist (env FAE_API_CORS_ORIGINS, čárkou
+    oddělené origins). Defaultně prázdné = bez CORS hlaviček (jen same-origin),
+    což je bezpečné pro LAN i veřejný provoz za reverse proxy."""
+    if not origins:
+        return
+    from fastapi.middleware.cors import CORSMiddleware
+
+    target_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in origins if o.strip()],
+        allow_methods=["GET", "POST"],
+        allow_headers=["X-Worker-Token", "Content-Type"],
+    )
+
+
+_configure_cors(app, (os.getenv("FAE_API_CORS_ORIGINS") or "").split(","))
+
+# TODO bod 41: jednoduchý in-memory rate limit na /api/analysis/start (bez nové
+# závislosti). Default: 10 startů za 60 s na IP; env FAE_API_RATE_LIMIT /
+# FAE_API_RATE_WINDOW_S. chrání před zneužitím i proti náhodné smyčce klienta.
+_RATE_LIMIT_LOCK = threading.Lock()
+_RATE_LIMIT_WINDOW_S = max(1.0, float(os.getenv("FAE_API_RATE_WINDOW_S", "60")))
+_RATE_LIMIT_MAX = max(1, int(os.getenv("FAE_API_RATE_LIMIT", "10")))
+_RATE_BUCKETS: Dict[str, deque] = defaultdict(deque)
+
+
+def _check_rate_limit(key: str) -> bool:
+    moment = time.monotonic()
+    with _RATE_LIMIT_LOCK:
+        bucket = _RATE_BUCKETS[key]
+        while bucket and moment - bucket[0] > _RATE_LIMIT_WINDOW_S:
+            bucket.popleft()
+        if len(bucket) >= _RATE_LIMIT_MAX:
+            return False
+        bucket.append(moment)
+        return True
+
+
+def _reset_rate_limits() -> None:
+    with _RATE_LIMIT_LOCK:
+        _RATE_BUCKETS.clear()
 
 # TODO bod 33: sjednot strukturované error odpovědi místo generických 500.
 # Každý endpoint nyní implicitně zachytí sqlite3.Error (503, DB_ERROR — worker
@@ -252,6 +299,11 @@ async def internal_search(req: SearchInternalRequest):
 
 @app.post("/api/analysis/start", dependencies=[Depends(verify_api_auth)])
 def start_analysis(req: AnalysisStartRequest):
+    if not _check_rate_limit("analysis_start"):
+        raise HTTPException(
+            status_code=429,
+            detail={"error": f"Rate limit exceeded (max {_RATE_LIMIT_MAX} starts per {_RATE_LIMIT_WINDOW_S:g} s).", "code": "RATE_LIMITED"},
+        )
     cutoff_dt = None
     if req.data_cutoff_at:
         try:
