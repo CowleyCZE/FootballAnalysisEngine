@@ -59,6 +59,12 @@ def get_or_create_match(
     away_norm = " ".join(away_clean.lower().split())
     comp_norm = " ".join(comp_clean.lower().split())
 
+    # Edge case: stejný tým proti sobě (srovnej i case/whitespace) — ochrana před smysluplně neplatným zápasem.
+    if home_norm and away_norm and home_norm == away_norm:
+        raise ValueError(
+            f"Domácí a hostující tým jsou stejný tým ('{home_clean}') — zápas nelze vytvořit."
+        )
+
     with sqlite3.connect(db_path, timeout=30) as conn:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
