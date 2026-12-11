@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 
 from app.ai.client import OllamaClient
 from app.ai.context_builder import ContextBuilder
-from app.ai.remote_client import DEFAULT_BASE_URL, DEFAULT_MODEL, RemoteLLMClient
+from app.ai.remote_client import PROVIDER_DEFAULTS, PROVIDER_KEY_ENV, RemoteLLMClient
 from app.ai.schemas import AIOutput, AnalysisResult, DataQuality, KeyFactor
 from app.ai.validator import AIValidator
 from app.research.relevance_filter import sentence_is_relevant
@@ -512,6 +512,24 @@ class AIWorker:
         ), "VALID"
 
     @staticmethod
+    @staticmethod
+    def _llm_provider_chain() -> list:
+        """Sestaví pořadí LLM providerů (bod AI/NVIDIA): FAE_LLM_ORDER jako seznam
+        oddělený čárkou (např. "ollama,nvidia" nebo "nvidia,ollama"), jinak legacy
+        FAE_LLM_PROVIDER (groq/nvidia = vzdálená záloha za lokální Ollamou),
+        výchozí jen "ollama". Deduplikace, pořadí se zachovává."""
+        order = os.getenv("FAE_LLM_ORDER", "").strip()
+        if order:
+            names = [n.strip().lower() for n in order.split(",") if n.strip()]
+        else:
+            provider = os.getenv("FAE_LLM_PROVIDER", "ollama").strip().lower()
+            names = ["ollama"] if provider in ("", "ollama") else ["ollama", provider]
+        chain: list = []
+        for n in names:
+            if n and n not in chain:
+                chain.append(n)
+        return chain or ["ollama"]
+
     def execute(payload: Dict[str, Any]) -> Dict[str, Any]:
         if isinstance(payload, dict) and "payload_json" in payload and isinstance(payload.get("payload_json"), (str, dict)):
             inner = payload["payload_json"]
@@ -630,21 +648,35 @@ class AIWorker:
         )
         client.json_schema = AIOutput.model_json_schema()
 
-        # TODO 11.17: řetěz lokální Ollama -> volitelný vzdálený poskytovatel (jen záloha) -> insufficient_data.
-        attempts = [("ollama", client)]
-        remote_note = None
-        if os.getenv("FAE_LLM_PROVIDER", "ollama").strip().lower() == "groq":
-            api_key = os.getenv("GROQ_API_KEY", "").strip()
+        # TODO 11.17 + bod AI/NVIDIA: řetěz providerů dle FAE_LLM_ORDER (např.
+        # "ollama,nvidia" — lokál primární, nebo "nvidia,ollama" — silný cloudový
+        # model primární bez zatížení RAM). Legacy: FAE_LLM_PROVIDER=groq|nvidia
+        # přidá vzdálenou zálohu za lokální Ollamu. -> insufficient_data.
+        attempts = []
+        remote_notes = []
+        for name in AIWorker._llm_provider_chain():
+            if name == "ollama":
+                attempts.append(("ollama", client))
+                continue
+            defaults = PROVIDER_DEFAULTS.get(name)
+            if defaults is None:
+                remote_notes.append(f"Neznámý vzdálený LLM provider '{name}' (podporováno: groq, nvidia).")
+                continue
+            api_key = os.getenv(PROVIDER_KEY_ENV.get(name, ""), "").strip()
             if api_key:
-                attempts.append(("groq", RemoteLLMClient(
+                attempts.append((name, RemoteLLMClient(
                     api_key=api_key,
-                    base_url=os.getenv("FAE_REMOTE_LLM_URL", DEFAULT_BASE_URL),
-                    model=os.getenv("FAE_REMOTE_LLM_MODEL", DEFAULT_MODEL),
+                    base_url=os.getenv("FAE_REMOTE_LLM_URL", defaults["base_url"]),
+                    model=os.getenv("FAE_REMOTE_LLM_MODEL", defaults["model"]),
                     timeout=float(os.getenv("FAE_REMOTE_LLM_TIMEOUT", "60")),
                     max_retries=max(1, int(os.getenv("FAE_REMOTE_LLM_RETRIES", "2"))),
                 )))
             else:
-                remote_note = "Vzdálená AI záloha je zapnutá, ale chybí GROQ_API_KEY."
+                remote_notes.append(
+                    f"Vzdálená AI záloha ({name}) je zapnutá, ale chybí {PROVIDER_KEY_ENV.get(name, 'API klíč')}."
+                )
+        if not attempts:
+            attempts = [("ollama", client)]
 
         validated = None
         raw = ""
@@ -689,8 +721,8 @@ class AIWorker:
                 else:
                     errors.append(f"{prefix}{exc}")
         if validated is None:
-            if remote_note:
-                errors.append(remote_note)
+            for note in remote_notes:
+                errors.append(note)
             # TODO 11.29: bez použitelného výstupu LLM se závěr složí deterministicky z tipu a statistik (je-li tip).
             deterministic = AIWorker._deterministic_result(match_id, context, errors, prompt)
             if deterministic is not None:

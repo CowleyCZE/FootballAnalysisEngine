@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import uuid
 import logging
@@ -13,17 +14,22 @@ from app.audit.evidence_checker import EvidenceChecker
 from app.audit.consistency import ConsistencyChecker
 from app.audit.repair_queue import RepairQueue
 from app.research.cutoff_filter import CutoffFilter
+from app.ai.remote_client import PROVIDER_DEFAULTS, RemoteLLMClient, extract_json_payload
 from app.orchestrator.match_resolver import parse_to_utc
 
 logger = logging.getLogger(__name__)
 
 
 class AdversarialAuditor:
-    def __init__(self, db_path: str = "database/football.db", log_dir: str = "logs/audit"):
+    def __init__(self, db_path: str = "database/football.db", log_dir: str = "logs/audit",
+                 llm_client: Optional[Any] = None):
         self.db_path = db_path
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
         init_audit_tables(self.db_path)
+        # Volitelný LLM klient pro cross-check (bod Audit/LLM vrstva); testy ho
+        # injektují, produkce si ho vytváří až při zapnutém FAE_AUDIT_LLM=1.
+        self._llm_client = llm_client
 
     def audit(
         self,
@@ -235,6 +241,11 @@ class AdversarialAuditor:
         else:
             status = "AUDIT_COMPLETE"
 
+        # Volitelný LLM cross-check (bod Audit/LLM vrstva) — fail-open: vkládá se
+        # až za výpočet score/statusu/research_jobs, takž nemůže ovlivnit rozhodnutí
+        # pipeline; jen obohatí issues o WARNING nálezy silnějšího modelu.
+        issues.extend(self._llm_crosscheck_issues(ai_analysis, claims, statistics))
+
         # Zápis do DB
         self._save_to_db(run_id, match_id, ai_run_id, score, status, issues, pipeline_run_id=pipeline_run_id)
 
@@ -260,6 +271,95 @@ class AdversarialAuditor:
             logger.warning(f"Could not write audit log file: {log_err}")
 
         return result
+
+    @staticmethod
+    def _build_llm_crosscheck_prompt(ai_analysis: Dict[str, Any], claims: List[Dict[str, Any]],
+                                     statistics: Dict[str, Any]) -> str:
+        """Kompaktní prompt pro LLM cross-check závěru proti claims (jen texty
+        potřebné pro kontrolu podložení, bez plného research kontextu)."""
+        payload = {
+            "ai_conclusion": ai_analysis.get("conclusion"),
+            "key_factors": [
+                {"factor": f.get("factor"), "evidence_ids": f.get("evidence_ids")}
+                for f in (ai_analysis.get("key_factors") or []) if isinstance(f, dict)
+            ],
+            "model_tip": ((statistics or {}).get("prediction") or {}).get("tip"),
+            "claims": [
+                {
+                    "claim_id": c.get("claim_id"),
+                    "statement": " | ".join(str(c.get(k) or "") for k in ("subject", "predicate", "object")),
+                    "evidence": [
+                        str(ev.get("text_fragment") or "")[:200]
+                        for ev in (c.get("evidence") or [])[:4]
+                    ],
+                }
+                for c in claims[:40]
+            ],
+        }
+        return (
+            "Jsi adversariální auditor fotbalových analýz. Dostaneš závěr AI analýzy, její "
+            "klíčové faktory, tip statistického modelu a claims s evidence texty. Najdi VŝECHNA "
+            "výroky v závěru/faktorech, které: (1) nejsou podloženy žádným claimem ani evidencí "
+            "(halucinace), nebo (2) odporují evidenci, nebo (3) odporují tipu modelu. Maximálně 5 "
+            "nálezů, jen konkrétní a ověřitelné. VraŨ VÝHRADNĚ JSON: "
+            '{"issues": [{"description": "(\u010desky, max 2 v\u011bty)", "evidence_ids": [<claim_id/ evidence_id int>]}]}. '
+            'Pokud je v\u0161e podlo\u017eeno, vra\u0165 {"issues": []}.\n\n'
+            + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        )
+
+    def _llm_crosscheck_issues(self, ai_analysis: Dict[str, Any], claims: List[Dict[str, Any]],
+                               statistics: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Volitelný LLM cross-check (FAE_AUDIT_LLM=1, default vypnuto): silnější vzdálený
+        model (default NVIDIA NIM, deepseek-ai/deepseek-v3.1) znovu ověří závěr AI proti
+        textům claims. Selhání LLM je jen WARNING do logu — nikdy nemění score/status."""
+        if os.getenv("FAE_AUDIT_LLM", "").strip().lower() not in ("1", "true", "yes"):
+            return []
+        if (ai_analysis or {}).get("status") == "insufficient_data" or (ai_analysis or {}).get("composition"):
+            return []  # není co cross-checkovat (deterministický/insufficient závěr)
+
+        client = self._llm_client
+        if client is None:
+            api_key = os.getenv("NVIDIA_API_KEY", "").strip()
+            if not api_key:
+                logger.warning("FAE_AUDIT_LLM zapnuto, ale chybí NVIDIA_API_KEY — LLM cross-check přeskočen.")
+                return []
+            client = RemoteLLMClient(
+                api_key=api_key,
+                base_url=os.getenv("FAE_REMOTE_LLM_URL", PROVIDER_DEFAULTS["nvidia"]["base_url"]),
+                model=os.getenv("FAE_REMOTE_LLM_MODEL", PROVIDER_DEFAULTS["nvidia"]["model"]),
+                timeout=float(os.getenv("FAE_REMOTE_LLM_TIMEOUT", "120")),
+                max_retries=1,
+            )
+
+        try:
+            raw = client.generate(self._build_llm_crosscheck_prompt(ai_analysis, claims, statistics), require_json=True)
+        except (RuntimeError, ValueError) as exc:
+            logger.warning("LLM audit cross-check selhal (fail-open): %s", str(exc)[:200])
+            return []
+
+        try:
+            data = json.loads(extract_json_payload(raw))
+            found = data.get("issues") if isinstance(data, dict) else None
+        except Exception as exc:
+            logger.warning("LLM audit cross-check vrátil neparsovatelný výstup (fail-open): %s", exc)
+            return []
+        if not isinstance(found, list):
+            return []
+
+        issues: List[Dict[str, Any]] = []
+        for item in found[:5]:
+            desc = str((item or {}).get("description") or "").strip()
+            if not desc:
+                continue
+            ev_ids = [int(e) for e in ((item or {}).get("evidence_ids") or []) if isinstance(e, int)][:10]
+            issues.append({
+                "type": "llm_crosscheck",
+                "severity": "WARNING",
+                "description": f"LLM cross-check: {desc}",
+                "evidence_ids": ev_ids,
+                "requires_research": False,
+            })
+        return issues
 
     def _save_to_db(self, run_id: str, match_id: int, ai_run_id: str, score: float, status: str,
                     issues: List[Dict[str, Any]], pipeline_run_id: Optional[str] = None):
