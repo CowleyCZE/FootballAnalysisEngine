@@ -72,7 +72,11 @@ class QueryBuilder:
         """Druhá šance při prázdném hledání (EMPTY_SEARCH, běh 18. kola 7. 12. 2026):
         maximálně jednoduché dotazy "{tým} fotbal" / "{tým} football", které bing
         nevrátí s 0 výsledky ani při špatné kombinaci klíčových slov. Volá je
-        ResearchEngine jen tehdy, když všechny plánované dotazy vrátily 0 raw výsledků."""
+        ResearchEngine jen tehdy, když všechny plánované dotazy vrátily 0 raw výsledků.
+        Očekávaná výstup pro týmy "Sigma Olomouc" / "FK Teplice": 4 dotazy
+        typu FALLBACK — "Sigma Olomouc fotbal", "Sigma Olomouc football",
+        "FK Teplice fotbal", "FK Teplice football" (bez duplicit týmů, každý
+        dotaz sanitizován přes _sanitize_query)."""
         queries: List[Dict[str, str]] = []
         for team in dict.fromkeys([task.home_team or "", task.away_team or ""]):
             base = self._search_team_name(team)

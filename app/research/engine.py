@@ -137,7 +137,12 @@ class ResearchEngine:
     @staticmethod
     def _search_language(task: ResearchTask) -> str:
         """Jazyk SearXNG dotazu podle soutěže (config/search_language.yaml).
-        Env FAE_SEARCH_LANGUAGE přepíše; 'all' znamená bez jazykové restrikce."""
+        Env FAE_SEARCH_LANGUAGE přepíše; 'all' znamená bez jazykové restrikce.
+        Očekávané chování (case-insensitive substring na názvu soutěže):
+          - česká soutěž: task.competition="Chance Liga" -> "cs-CZ" (pravidlo
+            match: ["chance liga", ...] v config/search_language.yaml);
+          - mezinárodní soutěž: task.competition="Premier League" -> "all";
+          - env FAE_SEARCH_LANGUAGE=en -> vždy "en" (debugging, přepíše config)."""
         override = (os.getenv("FAE_SEARCH_LANGUAGE") or "").strip()
         if override:
             return override
