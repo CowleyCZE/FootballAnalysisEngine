@@ -18,6 +18,7 @@ env/
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
 *.sqlite
 *.sqlite.gz
 chance_liga
