@@ -17,9 +17,10 @@ def test_note9_worker_init_and_retry_config(monkeypatch):
     assert worker.session.headers["X-Worker-Token"] == "test-secret-token"
 
 
-def test_note9_worker_missing_token_raises():
-    if "WORKER_API_TOKEN" in os.environ:
-        del os.environ["WORKER_API_TOKEN"]
+def test_note9_worker_missing_token_raises(monkeypatch):
+    # TODO bod 57: primy `del os.environ[...]` trvale smazal promennou i pro
+    # nasledujici testy; monkeypatch.delenv se po testu obnovi sam.
+    monkeypatch.delenv("WORKER_API_TOKEN", raising=False)
     config = dict(DEFAULT_CONFIG)
     with pytest.raises(RuntimeError, match="Chybí WORKER_API_TOKEN"):
         Note9Worker(config)
