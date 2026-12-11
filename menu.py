@@ -6,7 +6,8 @@ jsou vytaženy do ui/queries.py, ui/formatters.py a ui/prompts.py; zde zbývá
 import json
 import os
 import sqlite3
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from app.database.config import get_db_path
@@ -198,12 +199,41 @@ def run_analysis() -> None:
         )
         print(f"\n  ✔ Pipeline spuštěna přes MasterOrchestrator.")
         print(f"    Run ID: {run_id}")
-        print("    Stav analýzy sledujete volbou 5 (Kontrola stavu analýzy).")
+        _short_poll_run(run_id)
     except ValueError as e:
         print(f"  ! {e}")
     except Exception as e:
         print(f"  ! Nepodařilo se spustit pipeline: {e}")
         print("    Zkontrolujte, zda běží worker (scripts/run_worker.py), a zkuste akci opakovat.")
+
+
+def _short_poll_run(run_id: str, duration_s: int = 15, interval_s: float = 3.0) -> None:
+    """TODO bod 35: volitelný krátký polling po startu pipeline (max 15 s) —
+    uživatel vidí, že joby skutečně vznikly a postupují; analýza běží dál
+    i při přerušení pollingu."""
+    try:
+        answer = input("    Zkontrolovat první postup teď (15 s)? [Y/n]: ").strip().lower()
+        if answer in ("n", "no", "ne"):
+            return
+    except EOFError:
+        return
+    conn = get_connection()
+    try:
+        deadline = time.monotonic() + duration_s
+        while time.monotonic() < deadline:
+            counts = conn.execute(
+                "SELECT status, COUNT(*) FROM jobs WHERE run_id = ? GROUP BY status ORDER BY status",
+                (run_id,),
+            ).fetchall()
+            summary = ", ".join(f"{r[0]}: {r[1]}" for r in counts) or "(žádné joby)"
+            print(f"    [{datetime.now(timezone.utc).strftime('%H:%M:%S')}] Fronta: {summary}")
+            active = [r for r in counts if r[0] in ("PENDING", "CLAIMED", "RUNNING", "BLOCKED", "RETRY")]
+            if counts and not active:
+                break
+            time.sleep(interval_s)
+    finally:
+        conn.close()
+    print("    (Další postup sledujte volbou 5.)")
 
 
 def show_matches_with_analysis() -> None:
@@ -355,6 +385,25 @@ def show_analysis_results() -> None:
                     print(f"    ! Chyba: {rj['error_text']}")
                 else:
                     print("    (Čeká na zpracování nebo probíhá.)")
+            # TODO bod 35: přehledný souhrn reason_code všech research jobů běhu
+            # (rychlá odpověď na otázku "proč mám prázdné výsledky").
+            reason_counts = {}
+            claims_total = 0
+            for rj in research_jobs:
+                if not rj["result_json"]:
+                    continue
+                try:
+                    res_dict = json.loads(rj["result_json"])
+                except Exception:
+                    continue
+                if not isinstance(res_dict, dict):
+                    continue
+                rc = str(res_dict.get("reason_code") or res_dict.get("status") or "?")
+                reason_counts[rc] = reason_counts.get(rc, 0) + 1
+                claims_total += int(res_dict.get("claims_count") or res_dict.get("claim_count") or 0)
+            if reason_counts:
+                summary = ", ".join(f"{k}: {v}" for k, v in sorted(reason_counts.items()))
+                print(f"  Souhrn jobů: {summary} | claims celkem: {claims_total}")
         else:
             print("  (Žádné výzkumné joby.)")
 
@@ -395,8 +444,15 @@ def show_analysis_results() -> None:
                 print("  Top-3 skóre: " + ", ".join(f"{score.replace('-', ':')} ({prob:.1%})" for score, prob in top3))
             if factors.get("prior_only"):
                 print("  ! Pouze prior: pro alespoň jeden tým chybí historie, tip má nízkou důvěru.")
+            if (prediction["sample_size"] or 0) < 20:
+                print(f"  ! Malý vzorek historie ({prediction['sample_size']} zápasů < 20) — berte tip jen jako orientační.")
+            print('  Legenda: "Tip skóre" = orientační skóre z očekávaných gólů (nejtypičtejší průběh 1X2);')
+            print('           "Nejpravděpodobnější přesné skóre" = skóre s nejvyšší pravděpodobností ze skórové matice;')
+            print("           pravděpodobnosti 1-X-2 se vždy sčítají na 100 %.")
         else:
-            print("  Zatím nelze vypočítat: chybí použitelná historie skóre obou týmů před cutoffem.")
+            print("  Zatím nelze vypočítat: chybí použitelná historie skóre obou týmů před cutoffem")
+            print("  (INSUFFICIENT_DATA: model potřebuje minimální počet odehraných zápasů obou týmů;")
+            print("   bez něj se žádná predikce nevytvoří — není to chyba běhu).")
 
         # Statistiky a snapshoty
         print("\n  --- Statistiky ---")
@@ -822,10 +878,33 @@ ACTIONS = {
 }
 
 
+def _worker_hint_line() -> str:
+    """TODO bod 55: nápověda u voleb vyžadujících běžícího workera, pokud
+    žádný worker nemá živý heartbeat (> 5 minut)."""
+    try:
+        conn = get_connection()
+        try:
+            cutoff = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+            workers = conn.execute(
+                "SELECT COUNT(*) FROM workers WHERE status IN ('IDLE', 'BUSY') AND last_heartbeat >= ?",
+                (cutoff,),
+            ).fetchone()[0]
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return ""
+    if workers:
+        return ""
+    return "  ! Žádný aktivní worker (heartbeat > 5 min): volby 3, 5 a 6 vyžadují běžící scripts/run_worker.py."
+
+
 def main() -> None:
     _load_local_env()
     while True:
         print(MENU)
+        hint = _worker_hint_line()
+        if hint:
+            print(hint)
         choice = input("Vyberte volbu (1-12): ").strip()
         if choice == "12":
             print("Ukončuji. Na shledanou!")
