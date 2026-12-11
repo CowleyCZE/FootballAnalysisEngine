@@ -2,7 +2,7 @@ import logging
 import os
 import time
 import threading
-from typing import Callable, Dict, Any
+from typing import Callable, Dict, Any, Optional
 
 from app.jobs.queue import JobQueue
 from app.jobs.models import JobStatus
@@ -116,11 +116,21 @@ class WorkerDaemon:
         job_id = job["job_id"]
         handler = self.HANDLERS.get(job["job_type"])
         if handler is None:
-            self.queue.update_job_status(job_id, JobStatus.FAILED, error=f"No handler for job type {job['job_type']}", worker_id=self.worker_id)
+            _finish(JobStatus.FAILED, error=f"No handler for job type {job['job_type']}", worker_id=self.worker_id)
             return True
 
         hb_thread = HeartbeatThread(self.queue, self.worker_id, job_id, interval=15.0)
         hb_thread.start()
+
+        # TODO bod 53: jednotný INFO log o každém terminálním přechodu jobu
+        # (dříve se o uzavření jobu nic nelogovalo a ACCEPTED_NO_RESULT/FAILED
+        # nebylo možné v dlouhém běhu dohledat).
+        _db_status: Optional[JobStatus] = None
+
+        def _finish(status: JobStatus, **kw: Any) -> bool:
+            nonlocal _db_status
+            _db_status = status
+            return self.queue.update_job_status(job_id, status, **kw)
 
         try:
             self.queue.store.heartbeat(self.worker_id, job_id)
@@ -161,6 +171,8 @@ class WorkerDaemon:
                 res_status == "INSUFFICIENT_DATA" and prior_prediction
             ) or (res_status == "INSUFFICIENT_DATA" and job["job_type"] == "AI_ANALYSIS"):
                 self.queue.update_job_status(job_id, JobStatus.SUCCESS, result=stored_result, worker_id=self.worker_id)
+                if _db_status is None:
+                    _db_status = JobStatus.SUCCESS
             elif res_status in ("PARTIAL", "NO_RESULT", "INSUFFICIENT_DATA"):
                 error_msg = result.get("error") or f"Job produced non-successful outcome status: {res_status}"
                 # TODO bod 8: technicky podmíněný důvod (retriable=True, např. EMPTY_SEARCH/ENGINE_OUTAGE/
@@ -168,22 +180,35 @@ class WorkerDaemon:
                 # obsahové důvody (FILTERED_OUT, SOURCE_POLICY, PARSE_ERROR, INSUFFICIENT_EVIDENCE,
                 # LEGITIMATE_NOT_FOUND) zůstávají FAILED bez opakování.
                 if result.get("retriable") is True:
-                    self.queue.update_job_status(job_id, JobStatus.RETRY, result=result, error=error_msg, worker_id=self.worker_id)
+                    _finish(JobStatus.RETRY, result=result, error=error_msg, worker_id=self.worker_id)
                 else:
-                    self.queue.update_job_status(job_id, JobStatus.FAILED, result=result, error=error_msg, worker_id=self.worker_id, force_fail=True)
+                    _finish(JobStatus.FAILED, result=result, error=error_msg, worker_id=self.worker_id, force_fail=True)
             elif res_status == "RETRY":
                 err_msg = result.get("error") or "Job handler requested retry"
-                self.queue.update_job_status(job_id, JobStatus.RETRY, result=result, error=str(err_msg), worker_id=self.worker_id)
+                _finish(JobStatus.RETRY, result=result, error=str(err_msg), worker_id=self.worker_id)
             elif res_status in ("FAILED", "ERROR"):
                 err_msg = result.get("error") or f"Job handler returned status {res_status}"
                 force_fail = result.get("fatal") is True or result.get("retriable") is False or result.get("force_fail") is True
                 if result.get("retriable") is True:
-                    self.queue.update_job_status(job_id, JobStatus.RETRY, result=result, error=str(err_msg), worker_id=self.worker_id)
+                    _finish(JobStatus.RETRY, result=result, error=str(err_msg), worker_id=self.worker_id)
                 else:
-                    self.queue.update_job_status(job_id, JobStatus.FAILED, result=result, error=str(err_msg), worker_id=self.worker_id, force_fail=force_fail)
+                    _finish(JobStatus.FAILED, result=result, error=str(err_msg), worker_id=self.worker_id, force_fail=force_fail)
             else:
                 err_msg = f"Job produced unknown or invalid status: {res_status}"
-                self.queue.update_job_status(job_id, JobStatus.FAILED, result=result, error=err_msg, worker_id=self.worker_id, force_fail=True)
+                _finish(JobStatus.FAILED, result=result, error=err_msg, worker_id=self.worker_id, force_fail=True)
+
+            # TODO bod 53: strukturovaný lifecycle log každého uzavřeného jobu
+            # (INFO pro provoz; detaily filtrů zůstávají v result_json, na DEBUG).
+            _res_dict = result if isinstance(result, dict) else {}
+            _stored_dict = stored_result if isinstance(stored_result, dict) else {}
+            logger.info(
+                "JOB_DONE worker=%s job=%s type=%s db_status=%s engine_status=%s reason=%s outcome=%s",
+                self.worker_id, job_id, job["job_type"],
+                getattr(_db_status, "value", _db_status) or "UNKNOWN",
+                res_status or "-",
+                str(_res_dict.get("reason_code") or "-") if _res_dict else "-",
+                str(_stored_dict.get("job_outcome") or "-") if _stored_dict else "-",
+            )
         except Exception as exc:
             logger.exception("Worker %s failed job %s", self.worker_id, job_id)
             is_transient = isinstance(exc, (OSError, ConnectionError, TimeoutError)) or any(p in type(exc).__name__.lower() for p in ("http", "connect", "timeout", "request"))
