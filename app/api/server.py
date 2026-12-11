@@ -1,11 +1,13 @@
 from datetime import datetime, timezone
 import hmac
 import json
+import logging
 import os
 import sqlite3
 from typing import Optional, List, Dict, Any
 
-from fastapi import FastAPI, HTTPException, Header, Depends, status
+from fastapi import FastAPI, HTTPException, Header, Depends, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.database.config import get_db_path
@@ -23,6 +25,31 @@ app = FastAPI(
     title="Football Analysis Engine",
     version="0.2.0",
 )
+
+logger = logging.getLogger(__name__)
+
+# TODO bod 33: sjednot strukturované error odpovědi místo generických 500.
+# Každý endpoint nyní implicitně zachytí sqlite3.Error (503, DB_ERROR — worker
+# ví, že jde o přechodový problém DB) a ValueError (400, INVALID_INPUT —
+# neplatný vstup bez bezpečnostní relevance). HTTPException zůstává beze změny.
+
+
+@app.exception_handler(sqlite3.Error)
+async def _sqlite_error_handler(request: Request, exc: sqlite3.Error):
+    logger.exception("DB error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=503,
+        content={"error": f"Database error: {exc}", "code": "DB_ERROR"},
+    )
+
+
+@app.exception_handler(ValueError)
+async def _value_error_handler(request: Request, exc: ValueError):
+    logger.warning("Invalid input on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=400,
+        content={"error": str(exc), "code": "INVALID_INPUT"},
+    )
 
 
 DB_PATH = get_db_path()
