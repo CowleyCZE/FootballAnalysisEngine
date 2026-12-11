@@ -18,9 +18,9 @@ Rozsah: kód v `app/`, `menu.py`, `cli.py`, `ui/`, `scripts/`, konfigurace a tes
 
 - [ ] **[Research / Pipeline - živé ověření]:** Chybí spolehlivé živé ověření identitního filtru, end-to-end průchodu výsledků SearXNG → crawler → claims a validní kalibrační artefakt `config/calibration_params.json`. Bez toho zůstává research vrstva nespolehlivá (EMPTY_SEARCH / NO_RESULT i při funkčním enginu). -> Provést živé běhy na aktuálních zápasech Chance Ligy, oddělit obsahové `NO_RESULT` od technických chyb, vygenerovat out-of-sample `config/calibration_params.json` a zdokumentovat minimální sadu enginů, které vrací relevantní výsledky. (Původní detailní poznámky archivovány v `docs/archive/TODO-OPRAVY.md` a `docs/archive/TODO_UPRAVY.md`.)
 
-- [ ] **[Závislosti - requirements.txt / crawler testy]:** Crawler testy vyžadují balíček `tqdm`, který není v `requirements.txt`. Při čistém `pip install -r requirements.txt` a `pytest` se ~40 s testů nenačte nebo spadne. -> Přidat `tqdm` do `requirements.txt` (nebo do `requirements-dev.txt`) a ověřit, že `pytest --collect-only` projde bez chybějících importů.
+- [x] **[Závislosti - requirements.txt / crawler testy]:** Crawler testy vyžadují balíček `tqdm`, který není v `requirements.txt`. Při čistém `pip install -r requirements.txt` a `pytest` se ~40 s testů nenačte nebo spadne. -> Přidat `tqdm` do `requirements.txt` (nebo do `requirements-dev.txt`) a ověřit, že `pytest --collect-only` projde bez chybějících importů. -> Hotovo [x] (12. 12. 2026, commit 158eb96): `tqdm>=4.66.0` přidáno do requirements.txt (sekce Configuration & Utilities); použití potvrzeno v app/crawler/chance_liga_xg.py:11. Ověřeno pytest --collect-only (bez tests/crawler): kolekce prošla, 0 chyb importu.
 
-- [ ] **[Edge case - app/orchestrator/orchestrator.py / `get_or_create_match`]:** Při vytváření zápasu se nekontroluje, zda `home_team_id == away_team_id` (stejný tým proti sobě). V menu.py je kontrola, ale API / orchestrátor ji nemá. -> Přidat explicitní kontrolu a vyhodit `ValueError` s jasnou hláškou; sjednotit chování menu i API.
+- [x] **[Edge case - app/orchestrator/orchestrator.py / `get_or_create_match`]:** Při vytváření zápasu se nekontroluje, zda `home_team_id == away_team_id` (stejný tým proti sobě). V menu.py je kontrola, ale API / orchestrátor ji nemá. -> Přidat explicitní kontrolu a vyhodit `ValueError` s jasnou hláškou; sjednotit chování menu i API. -> Hotovo [x] (12. 12. 2026, commit 12aba61): `get_or_create_match` nyní kontroluje normalizované názvy (case + whitespace) a při shodě vyhazuje ValueError „Domácí a hostující tým jsou stejný tým“ ještě před přístupem k DB. Nové testy tests/orchestrator/test_same_team_edge_case.py (3). Regrese 1045 passed, 1 skipped, jen známý fail test_form_ewma.
 
 ---
 
@@ -46,7 +46,7 @@ Rozsah: kód v `app/`, `menu.py`, `cli.py`, `ui/`, `scripts/`, konfigurace a tes
 
 ## 🟢 Drobnosti
 
-- [ ] **[Čitelnost - app/research/engine.py & query_builder.py]:** Logika fallback dotazů a jazykových variant je komplexní a rozptýlená. -> Přidat krátký komentář / docstring u `build_fallback_queries` a u `_search_language` s příkladem očekávaného chování pro českou vs. mezinárodní soutěž.
+- [x] **[Čitelnost - app/research/engine.py & query_builder.py]:** Logika fallback dotazů a jazykových variant je komplexní a rozptýlená. -> Přidat krátký komentář / docstring u `build_fallback_queries` a u `_search_language` s příkladem očekávaného chování pro českou vs. mezinárodní soutěž. -> Hotovo [x] (12. 12. 2026, commit 32194ff): doplněny příklady očekávaného chování do docstringů — `_search_language` (česká soutěž „Chance Liga“ -> „cs-CZ“, mezinárodní „Premier League“ -> „all“, env FAE_SEARCH_LANGUAGE přepíše) a `build_fallback_queries` (konkrétní výstup 4 FALLBACK dotazů pro „Sigma Olomouc“ / „FK Teplice“).
 
 - [ ] **[Konzistence - app/database/team_identity.py]:** Normalizace názvů týmů je na více místech (menu, orchestrátor, research). -> Centralizovat do jedné funkce a v testech ověřit, že „Sigma Olomouc“ a „SK Sigma Olomouc“ mapují na stejnou identitu.
 
@@ -56,7 +56,7 @@ Rozsah: kód v `app/`, `menu.py`, `cli.py`, `ui/`, `scripts/`, konfigurace a tes
 
 - [ ] **[Testovací hygiena - conftest.py]:** Fixture izolace `_ACTIVE_OVERRIDES` je dobrá; ověřit, že všechny testy, které mutují env nebo DB path, po sobě uklízejí (zejména testy, které spouští reálný SearXNG / Ollama mock). -> Projít `tests/` a doplnit `monkeypatch` / `tmp_path` tam, kde ještě chybí.
 
-- [ ] **[gitignore / artefakty]:** V kořeni se mohou objevovat dočasné reporty a CSV z ladění. -> Zkontrolovat `.gitignore` na `docs/cli_report_*.md`, `*.db-journal`, lokální `database/*.db` (pokud nemají být ve verzování) a potvrdit, že `config/model_params.yaml` a `config/calibration_params.json` zůstávají záměrně verzované.
+- [x] **[gitignore / artefakty]:** V kořeni se mohou objevovat dočasné reporty a CSV z ladění. -> Zkontrolovat `.gitignore` na `docs/cli_report_*.md`, `*.db-journal`, lokální `database/*.db` (pokud nemají být ve verzování) a potvrdit, že `config/model_params.yaml` a `config/calibration_params.json` zůstávají záměrně verzované. -> Hotovo [x] (12. 12. 2026, commit b4b8632): doplněn `*.db-journal` do sekce Database (ověřeno git check-ignore na database/football.db-journal). Potvrzeno: docs/cli_report_*.md ani docs/live_run_*.md ignorové nejsou (záměrně verzované jako datovaný důkaz), lokální database/*.db ignorové přes `*.db`, config/model_params.yaml verzován a budoucí config/calibration_params.json ignorován nebude (git check-ignore rc=1).
 
 ---
 
