@@ -120,3 +120,14 @@ def test_two_distinct_weak_tokens_create_context():
 def test_team_mention_prefilter_drops_live_optics_snippet():
     assert mentions_any_team(LINEUP_OPTICS, ["Sigma Olomouc"]) is False
     assert mentions_any_team(BIKE, ["Sigma Olomouc"]) is False
+def test_exact_name_with_competition_deduction_not_rejected_by_rounding():
+    """Regression (run 145, 13. 12. 2026): 0.35 (exact club name) - 0.1 (competition
+    missing in text) yielded 0.24999999999999997 and the single-team threshold 0.25
+    marginally rejected legitimate club pages. Confidence is now rounded to 6 dp."""
+    result = SimpleNamespace(
+        title="SK Sigma Olomouc \u2013 zpr\u00e1vy a tabulka",
+        content="Fotbalov\u00e9 zpr\u00e1vy: sestava, brank\u00e1\u0159, v\u00fdsledky.",
+        url="https://sigmafotbal.cz/clanek",
+    )
+    conf = calculate_identity_confidence(result, home_team="Sigma Olomouc", competition="Chance Liga")
+    assert conf >= 0.25, conf

@@ -193,7 +193,11 @@ def calculate_identity_confidence(
         elif year_str in text:
             confidence += 0.05
 
-    return max(0.0, min(1.0, confidence))
+    # Zaokrouhlení na 6 desetinných míst: aritmetika floatů jinak vrací artefakty
+    # typu 0.24999999999999997 (0.35 za celé jméno − 0.1 za chybějící soutěž),
+    # které porovnání `confidence < 0.25` v SearchEngine marginalně vyřadilo
+    # i pro legitimní klubové stránky s přesnou shodou celého názvu.
+    return round(max(0.0, min(1.0, confidence)), 6)
 
 
 def calculate_relevance(
