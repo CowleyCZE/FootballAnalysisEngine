@@ -2,6 +2,21 @@
 
 Automated, evidence-first football match research and AI analysis system built on an orchestrator-worker architecture with SQLite.
 
+## Quick Start (checklist)
+
+Ordered setup for a fresh machine — each step links to the detailed runbook:
+
+1. **Database init** — `python3 scripts/init_database.py` (creates SQLite schema in `database/`).
+2. **Import history** — `python3 scripts/import_czech_league_dataset.py` (or `scripts/import_history_csv.py`); then `python3 scripts/backtest.py` to fit `config/model_params.yaml`.
+3. **SearXNG** — `python3 scripts/configure_searxng.py <runtime-config-dir>` then `docker compose restart core` in `services/searxng/` (see `scripts/network_setup.sh` and `docs/Linux_Mint_Network_Setup.md`).
+4. **Ollama** — `ollama pull qwen2.5:3b` (or any tool-capable model).
+5. **Preflight** — `python3 scripts/preflight.py` (checks DB, SearXNG, Ollama).
+6. **Worker** — `python3 scripts/run_worker.py --worker-id worker-1` (research + statistics + AI in one daemon; recovery of stale jobs runs automatically).
+7. **Start analysis** — `python3 menu.py` (option 4) or `POST /api/analysis/start`.
+8. **Results** — `python3 menu.py` (option 6) or `GET /api/analysis/{run_id}/result`.
+
+Detailed walkthroughs: `docs/COMPLETE_SETUP_RUNBOOK.md`, `docs/NOTEBOOK_SETUP.md`.
+
 ## Architecture & Canonical Execution Flow
 
 The system strictly follows an **evidence-first** paradigm with **mandatory data cutoff enforcement** (`data_cutoff_at`) and **zero-hallucination fallback**:
@@ -66,6 +81,27 @@ python scripts/query_lab.py --teams "Sigma Olomouc,FK Teplice" --competition "Ch
 python scripts/query_lab.py --teams "Sigma Olomouc,FK Teplice" --competition "Chance Liga" \
     --domains ABSENCES_HOME,TEAM_PROFILE_HOME --execute --json /tmp/query_lab.json
 ```
+
+## AI Context Limits & Security Configuration
+
+**AI context limits** (ContextBuilder trims the prompt for 8GB notebooks; every trim is logged at INFO by the AI worker):
+
+| Env variable | Default | Meaning |
+|---|---|---|
+| `FAE_AI_MAX_CLAIMS` | 16 | Max claims in the AI prompt (balanced per predicate). |
+| `FAE_AI_MAX_EVIDENCE_PER_CLAIM` | 2 | Max evidence records per claim. |
+| `FAE_AI_MAX_EXCERPT_CHARS` | 320 | Max excerpt length per evidence record. |
+| `FAE_AI_MAX_TEAM_PROFILE_CHARS` | 3000 | Max JSON length of team profile snapshots. |
+| `FAE_AI_MAX_MATCH_CONTEXT_CHARS` | 2000 | Max JSON length of match context snapshot. |
+| `FAE_AI_MAX_EVIDENCE_AGE_DAYS` | 730 | Older evidence is dropped (stale). |
+
+**API security**:
+
+- Auth token via `WORKER_API_TOKEN`; the placeholder token is always rejected.
+- **Rate limit** on `POST /api/analysis/start`: default 10 starts per 60 s per key (in-memory); override with `FAE_API_RATE_LIMIT` / `FAE_API_RATE_WINDOW_S`. Exceeded requests get HTTP 429 `{"code": "RATE_LIMITED"}`.
+- **Error format**: all endpoints return structured errors — HTTP 400 `{"error", "code": "INVALID_INPUT"}` for bad input, HTTP 503 `{"code": "DB_ERROR"}` for transient DB problems.
+- **CORS**: disabled by default (same-origin only, safe for LAN). To expose a web UI, set `FAE_API_CORS_ORIGINS=http://localhost:3000,https://fae.local` (comma-separated allowlist; only GET/POST and `X-Worker-Token`/`Content-Type` headers are allowed).
+- **LAN vs. public**: for LAN-only use bind the server to the LAN interface with a strong `WORKER_API_TOKEN`; for public access put the API behind a reverse proxy with TLS and keep `FAE_API_CORS_ORIGINS` restrictive.
 
 ## Running Tests
 
