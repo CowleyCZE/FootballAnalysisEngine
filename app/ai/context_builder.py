@@ -553,15 +553,36 @@ class ContextBuilder:
         if conflicts is None:
             conflicts = []
 
-        claims = self._drop_stale_evidence(
-            claims, int(os.getenv("FAE_AI_MAX_EVIDENCE_AGE_DAYS", "730")))
+        # TODO bod 39: explicitní log o oříznutí kontextu (viditelné v AI worker logu,
+        # důležité pro 8GB notebooky s omezenou pamětí na prompt).
+        _input_claims = len(claims)
+        _age_days = int(os.getenv("FAE_AI_MAX_EVIDENCE_AGE_DAYS", "730"))
+        claims = self._drop_stale_evidence(claims, _age_days)
+        _stale_dropped = _input_claims - len(claims)
 
         sorted_claims = self._select_balanced_claims(claims, max_claims)
+        _balanced_dropped = len(claims) - len(sorted_claims)
+        if _stale_dropped or _balanced_dropped:
+            logger.info(
+                "ContextBuilder: oříznuto %d zastaralých claims (stáří než %d dní) "
+                "a %d claims nad limit max_claims=%d (vstup %d).",
+                _stale_dropped, _age_days, _balanced_dropped, max_claims, _input_claims,
+            )
 
         formatted_claims = []
         source_urls = set()
         publisher_domains = set()
         official_domains = set()
+
+        _evidence_dropped = sum(
+            max(0, len(c.get("evidence", [])) - max_evidence_per_claim)
+            for c in sorted_claims
+        )
+        if _evidence_dropped:
+            logger.info(
+                "ContextBuilder: oříznuto %d evidence záznamů (max %d na claim).",
+                _evidence_dropped, max_evidence_per_claim,
+            )
 
         for c in sorted_claims:
             evidence_list = c.get("evidence", [])
@@ -662,7 +683,13 @@ class ContextBuilder:
                     if row:
                         loaded = json.loads(row["profile_json"])
                         if max_chars > 0:
-                            loaded = self._trim_to_chars(loaded, max_chars)
+                            trimmed = self._trim_to_chars(loaded, max_chars)
+                            if not isinstance(trimmed, (dict, list)):
+                                logger.info(
+                                    "ContextBuilder: týmový profil (%s) oříznut na %d znaků "
+                                    "(FAE_AI_MAX_TEAM_PROFILE_CHARS).", side, max_chars,
+                                )
+                            loaded = trimmed
                         profiles[side] = {"as_of": row["data_cutoff_at"], "profile": loaded}
                 return profiles
         except (sqlite3.Error, ValueError, TypeError):
@@ -687,7 +714,13 @@ class ContextBuilder:
                     return {}
                 loaded = json.loads(row[0])
                 if max_chars > 0:
-                    loaded = self._trim_to_chars(loaded, max_chars)
+                    trimmed = self._trim_to_chars(loaded, max_chars)
+                    if not isinstance(trimmed, (dict, list)):
+                        logger.info(
+                            "ContextBuilder: match context oříznut na %d znaků "
+                            "(FAE_AI_MAX_MATCH_CONTEXT_CHARS).", max_chars,
+                        )
+                    loaded = trimmed
                 return loaded
         except (sqlite3.Error, ValueError, TypeError):
             logger.exception("Unable to load match context snapshot")
