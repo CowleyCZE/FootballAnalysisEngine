@@ -10,6 +10,7 @@ from app.orchestrator.state_machine import MatchStateMachine, MatchState
 from app.orchestrator.recovery import PipelineRecovery
 from app.orchestrator.scheduler import DependencyScheduler
 from app.orchestrator.match_resolver import parse_to_utc
+from app.database.team_identity import canonical_team_key
 from app.orchestrator.research_planner import ResearchPlanner
 from app.orchestrator.coverage import CoverageEngine
 from app.orchestrator.models import AnalysisRequest, MatchIdentity, TaskRequirement
@@ -55,11 +56,14 @@ def get_or_create_match(
     away_clean = str(away_team).strip()
     comp_clean = str(competition).strip()
 
-    home_norm = " ".join(home_clean.lower().split())
-    away_norm = " ".join(away_clean.lower().split())
+    # TODO bod 51: sjednocená normalizace jmen přes canonical_team_key (stejná jako
+    # v team_identity / research) — "Sigma Olomouc" a "SK Sigma Olomouc" jsou tatáž identita.
+    home_norm = canonical_team_key(home_clean)
+    away_norm = canonical_team_key(away_clean)
     comp_norm = " ".join(comp_clean.lower().split())
 
-    # Edge case: stejný tým proti sobě (srovnej i case/whitespace) — ochrana před smysluplně neplatným zápasem.
+    # Edge case: stejný tým proti sobě (přes kanonický klíč — i přes klubové předpony
+    # jako "SK"/"FK"). Ochrana před smysluplně neplatným zápasem.
     if home_norm and away_norm and home_norm == away_norm:
         raise ValueError(
             f"Domácí a hostující tým jsou stejný tým ('{home_clean}') — zápas nelze vytvořit."
