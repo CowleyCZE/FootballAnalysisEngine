@@ -26,6 +26,10 @@ class CrawlerSettings:
     rate_limit_interval_seconds: float = 2.0
     javascript_enabled: bool = True
     javascript_timeout_seconds: float = 30.0
+    # Celkový deadlin na stažení těla odpovědi (běh 142, 11. 12. 2026): httpx read-timeout
+    # platí per-read, takže server posílající malý chunk po ~15 s (en.24score.com) streamoval
+    # nekonečně dlouho — RESEARCH job zůstal CLAIMED 1 h 48 min. Limituje ČAS, ne jen velikost.
+    body_deadline_seconds: float = 60.0
 
 
 def _num(value: Any, default: float, minimum: float = 0.0) -> float:
@@ -72,4 +76,5 @@ def load_crawler_settings(path: Optional[Path] = None) -> CrawlerSettings:
         rate_limit_interval_seconds=_num(rate.get("interval_seconds"), defaults.rate_limit_interval_seconds),
         javascript_enabled=bool(js.get("enabled", defaults.javascript_enabled)),
         javascript_timeout_seconds=_num(js.get("timeout_seconds"), defaults.javascript_timeout_seconds),
+        body_deadline_seconds=_num(section.get("body_deadline_seconds"), defaults.body_deadline_seconds),
     )

@@ -3,6 +3,9 @@ crawler:
   connect_timeout_seconds: 10
   max_retries: 3
   max_content_size_mb: 10
+  # Celkový deadlin na stažení těla odpovědi (běh 142): httpx read-timeout se resetuje
+  # každým chunkem — pomalý "kapející" stream (en.24score.com) blokoval crawl 1 h 48 min.
+  body_deadline_seconds: 60
   follow_redirects: true
   max_redirects: 5
   user_agent: "FootballAnalysisEngine/1.0"

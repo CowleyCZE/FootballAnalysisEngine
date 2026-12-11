@@ -99,7 +99,14 @@ class HTTPClient:
 
                         chunks = []
                         total = 0
+                        # Celkový deadlin na stahování těla (běh 142, 11. 12. 2026): httpx read-timeout
+                        # se resetuje každým doručeným chunkem, takže server s pomalým "kapejícím"
+                        # streamem (en.24score.com) zablokoval crawl vlákno na 1 h 48 min a RESEARCH
+                        # job zůstal CLAIMED. Tělo musí stihnout celé do body_deadline_seconds.
+                        body_deadline = self.settings.body_deadline_seconds
                         async for chunk in response.aiter_bytes():
+                            if time.time() - start_time > body_deadline:
+                                return result(False, length=total, error=f"Body download deadline exceeded (> {body_deadline:g} s)")
                             total += len(chunk)
                             if total > self.max_content_bytes:
                                 return result(False, length=total, error=too_large)

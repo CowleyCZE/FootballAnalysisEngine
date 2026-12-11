@@ -7,6 +7,7 @@ from typing import Callable, Dict, Any
 from app.jobs.queue import JobQueue
 from app.jobs.models import JobStatus
 from app.orchestrator.policies import ResearchPolicy
+from app.orchestrator.recovery import PipelineRecovery
 from app.workers.ai_worker import AIWorker
 from app.workers.audit_worker import AuditWorker
 from app.workers.crawler_worker import CrawlerWorker
@@ -15,6 +16,13 @@ from app.workers.search_worker import SearchWorker
 from app.workers.statistics_worker import StatisticsWorker
 
 logger = logging.getLogger(__name__)
+
+# Běh 142 (11. 12. 2026): CLAIMED job uvízne déle než worker_timeout, pokud proces
+# zemře, protože recovery (`PipelineRecovery.recover_dead_workers_and_jobs`) volal jen
+# orchestrátor v `tick()`. V nasazení jen s workery (scripts/run_worker.py) nikdo recovery
+# nespustil — job zůstal CLAIMED i po restartu. Worker proto recovery pustí sám při startu
+# a pak periodicky (RECOVERY_INTERVAL_S).
+RECOVERY_INTERVAL_S = 60.0
 
 
 class HeartbeatThread(threading.Thread):
@@ -62,9 +70,44 @@ class WorkerDaemon:
         self.queue = JobQueue(db_path)
         self.poll_interval = poll_interval
         self.running = True
+        self.recovery = PipelineRecovery(db_path=db_path, timeout_seconds=self._worker_timeout_seconds())
+        self._last_recovery = 0.0
         self.queue.store.register_worker(worker_id, self.capabilities, metadata={"pid": os.getpid()})
 
+    @staticmethod
+    def _worker_timeout_seconds() -> int:
+        """Hlídka heartbeatu z config/pipeline.yaml (orchestrator.worker_timeout, výchozí 300 s)."""
+        try:
+            import yaml
+            from pathlib import Path
+            cfg = yaml.safe_load((Path(__file__).resolve().parents[2] / "config" / "pipeline.yaml").read_text(encoding="utf-8")) or {}
+            return max(30, int(cfg["orchestrator"]["worker_timeout"]))
+        except Exception:
+            return 300
+
+    def maybe_recover(self) -> None:
+        """Uvolní CLAIMED/RUNNING joby mrtvých workerů (heartbeat starũí než worker_timeout).
+
+        Běh 142: bez tohoto volání v daemonu zůstal job CLAIMED navždy — recovery dříve
+        běžela jen v orchestrátorovém `tick()`, který v worker-only nasazení nikdo netočí.
+        """
+        now = time.monotonic()
+        # Defenzivně: některé testy konstruují WorkerDaemon bez __init__ (falešné závislosti).
+        if now - getattr(self, "_last_recovery", 0.0) < RECOVERY_INTERVAL_S:
+            return
+        self._last_recovery = now
+        recovery = getattr(self, "recovery", None)
+        if recovery is None:
+            return
+        try:
+            recovered = recovery.recover_dead_workers_and_jobs()
+            if recovered:
+                logger.warning("Recovery uvolnila %d opuštěných jobů (heartbeat timeout).", recovered)
+        except Exception as exc:
+            logger.warning("Recovery selhala: %s", exc)
+
     def run_once(self) -> bool:
+        self.maybe_recover()
         job = self.queue.claim_job(self.worker_id, self.capabilities)
         if not job:
             self.queue.store.heartbeat(self.worker_id)
