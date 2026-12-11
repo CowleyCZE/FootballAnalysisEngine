@@ -75,8 +75,34 @@ def test_summarize_payload_counts_domains_and_titles():
 def test_summarize_payload_handles_garbage():
     mod = _load_module()
     summary = mod.summarize_payload(None)
-    assert summary == {"count": 0, "top_domains": {}, "titles": [], "unresponsive_engines": []}
+    assert summary == {"count": 0, "top_domains": {}, "titles": [], "identity_pass": 0, "top_results": [], "unresponsive_engines": []}
     summary = mod.summarize_payload({"results": [{"url": "not a url", "title": ""}], "unresponsive_engines": ["bing"]})
     assert summary["count"] == 1
     assert summary["top_domains"] == {}
     assert summary["unresponsive_engines"] == ["bing"]
+
+
+def test_summarize_payload_identity_pass_filters_brand_noise():
+    mod = _load_module()
+    payload = {
+        "results": [
+            {"url": "https://sigmafotbal.cz/clanek", "title": "SK Sigma Olomouc \u2013 zpr\u00e1vy a tabulka",
+             "content": "Fotbalov\u00e9 zpr\u00e1vy z Chance Ligy: sestava, brank\u00e1\u0159, v\u00fdsledky."},
+            {"url": "https://www.sigma-global.com/lenses", "title": "Sigma lenses", "content": "Camera optics and lenses."},
+            {"url": "https://en.wikipedia.org/wiki/Sigma", "title": "Sigma", "content": "Greek letter."},
+        ],
+        "unresponsive_engines": [],
+    }
+    summary = mod.summarize_payload(payload, home_team="Sigma Olomouc", competition="Chance Liga")
+    # Lens/generic pages must not pass single-team identity threshold, club page must.
+    assert summary["identity_pass"] == 1
+    assert summary["top_results"][0]["domain"] == "sigmafotbal.cz"
+    assert summary["top_results"][0]["conf"] >= mod._IDENTITY_PASS_THRESHOLD
+
+
+def test_raw_queries_parses_semicolon_list():
+    mod = _load_module()
+    assert mod.raw_queries("") == []
+    parsed = mod.raw_queries("Sigma Olomouc soupiska ; SK Sigma Olomouc Chance Liga ;  ")
+    assert [p["query"] for p in parsed] == ["Sigma Olomouc soupiska", "SK Sigma Olomouc Chance Liga"]
+    assert all(p["type"] == "RAW" and p["domain"] == "RAW" for p in parsed)
