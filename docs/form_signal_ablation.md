@@ -134,3 +134,46 @@ python3 -m app.statistics.backtest --db database/football.db --competition "Chan
 - Bod ř. 18 (EWMA test): **uzavřen** — implementační bug opraven, 9 testů, plná regrese 1098/1 skip.
 - Kalibrace variant: `config/calibration_params.json` stále neexistuje (málo out-of-sample predikcí),
   proto všechny varianty běžely nekalibrovaně — shodně pro všechny, srovnatelné.
+
+
+## 8. Produkční ověření (doplněno 15. 12. 2026)
+
+Zdroj: `docs/backtest_ablation_production.json` (commit `e5bac70`, běh 15. 12. 2026 22:17 UTC),
+produkční `database/football.db`, Chance Liga, tuned params (model_params.yaml), 654 zápasů
+(dev 366: 2018-08 – 2021-01, validace 91: 2021-01 – 2021-04, test 197: 2021-04 – 2026-12).
+
+| Varianta | Brier dev / valid / test | 1X2 acc test | Log loss test | ΔBrier vs. ref (test, 95 % CI) |
+|---|---|---|---|---|
+| reference (produkce) | 0.60355 / 0.60606 / 0.58935 | 0.558 | 0.98672 | — |
+| jádro | 0.60430 / **0.59279** / 0.59990 | 0.548 | 1.00288 | +0.01056 [−0.00486, +0.02598] |
+| jádro + FORM_DECAY | 0.60126 / 0.60335 / 0.59354 | 0.569 | 0.99223 | +0.00420 [−0.00467, +0.01306] |
+| jádro + EWMA | 0.60656 / 0.59535 / 0.59892 | 0.548 | 1.00214 | +0.00957 [−0.00423, +0.02337] |
+| jádro + xg_elo | 0.60430 / 0.59279 / 0.59611 | 0.553 | 0.99640 | +0.00676 [−0.00610, +0.01961] |
+| model − FORM_DECAY | 0.60656 / 0.59535 / 0.59580 | 0.553 | 0.99698 | +0.00646 [−0.00535, +0.01827] |
+| model − EWMA | 0.60126 / 0.60335 / **0.58926** | 0.564 | 0.98551 | −0.00009 [−0.00328, +0.00311] |
+| model − xg_elo | 0.60355 / 0.60606 / 0.59298 | 0.569 | 0.99211 | +0.00363 [−0.00301, +0.01027] |
+
+Interpretace (n = 197 na testu, n = 91 na validaci):
+
+- **EWMA multiplikátor: měřitelný přínos ≈ 0.** Párový rozdíl model − EWMA proti produkci na testu
+  je −0.00009 s ústahněným CI [−0.0033, +0.0031] — statisticky nula. Na validaci je varianta bez EWMA
+  nepatrně lepší (0.60335 vs. 0.60606), přidání EWMA k jádru validaci naopak zhorošuje (0.59535 vs.
+  jádro 0.59279). EWMA tedy nepomáhá, ale ani nevadí — její odstranění není prokázané zlepšení,
+  je to čisté zjednodušení modelu (snižuje dvojí započtení recency signálu).
+- **xg_elo: slabě kladný, nejistý.** Bez něj je test Brier horší (+0.0036, CI zahrnuje nulu). Ponechat.
+- **FORM_DECAY: slabě kladný, nejistý.** Bez něj je test horší (+0.0065). Ponechat.
+- **Jádro vyhrálo validaci (0.59279), ale na testu je horší než reference** (+0.0106) — klasické
+  přeladění na validační část; plný model je stabilnější. To potvrzuje nerozhodovat podle jedné
+  validační části.
+- Pozor: validační část je chronologicky stará (2021) kvůli 56/14/30 děleni 654 zápasů — při
+  dalším rozhodování zvážit posun dělení (např. větší validační okno z nedávných sezón).
+- Absence/úinava/kontext: dál neověřeno (produkční backtest nemá historické kontextové snapshoty).
+
+### Aktualizované doporučení po produkčním ověření
+
+| Signál | Doporučení |
+|---|---|
+| FORM_DECAY | ponechat |
+| EWMA forma (multiplikátor) | **neutrální** — odstranit lze jako zjednodušení bez měřitelné ztráty (Rule 5 rozhodnutí uživatele); výkonově to není ani zlepšení, ani zhoršení |
+| xg_elo | ponechat (složený signál, slabě kladný) |
+| absence/úinava/kontext | stále neověřeno — vyžaduje point-in-time snapshoty |
