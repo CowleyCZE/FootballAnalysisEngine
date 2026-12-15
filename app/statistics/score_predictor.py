@@ -289,6 +289,10 @@ class ExactScorePredictor:
         calibrator: Optional[PlattCalibrator] = None,
     ) -> Optional[Dict[str, Any]]:
         cfg, tuned = cls._resolve_params(params)
+        # Ablační přepínače signálů (výchozí vše True = produkční chování).
+        switches = get_signal_switches()
+        if not switches.get("recency_weighting", True):
+            cfg = {**cfg, "FORM_DECAY": 0.0}
         league_matches = int((league_stats or {}).get("matches") or 0)
         league_mean_in = (league_stats or {}).get("mean")
         goals_seen = [float(r[k]) for r in rows for k in ("home_goals", "away_goals") if r.get(k) is not None]
@@ -346,11 +350,11 @@ class ExactScorePredictor:
         # EWMA form (xGD, GD, points, venue split, opponent strength)
         home_ewma_form = FormEngine.calculate_ewma_form(rows, home_team_id, venue="home", ratings=ratings or None)
         away_ewma_form = FormEngine.calculate_ewma_form(rows, away_team_id, venue="away", ratings=ratings or None)
-        if home_ewma_form["sample_size"] >= 3 and home_ewma_form["form_score"] is not None:
+        if switches.get("ewma_form", True) and home_ewma_form["sample_size"] >= 3 and home_ewma_form["form_score"] is not None:
             f_mult = max(0.92, min(1.08, 1.0 + 0.03 * float(home_ewma_form["form_score"])))
             home_attack *= f_mult
             home_defence /= f_mult
-        if away_ewma_form["sample_size"] >= 3 and away_ewma_form["form_score"] is not None:
+        if switches.get("ewma_form", True) and away_ewma_form["sample_size"] >= 3 and away_ewma_form["form_score"] is not None:
             f_mult = max(0.92, min(1.08, 1.0 + 0.03 * float(away_ewma_form["form_score"])))
             away_attack *= f_mult
             away_defence /= f_mult
@@ -410,7 +414,7 @@ class ExactScorePredictor:
                     values[1] = 0.80 * values[1] + 0.20 * float(defence)
                     feature_adjustments.setdefault(side, {})["game_state_adjusted_xg_weight"] = 0.20
             elo = feature.get("xg_elo")
-            if elo is not None and int(feature.get("xg_elo_sample_size") or 0) >= 3:
+            if switches.get("xg_elo", True) and elo is not None and int(feature.get("xg_elo_sample_size") or 0) >= 3:
                 multiplier = max(0.90, min(1.10, 10.0 ** ((float(elo) - 1500.0) / 1200.0)))
                 values[0] *= multiplier
                 values[1] /= multiplier
@@ -665,3 +669,31 @@ def load_tuned_params(path: Optional[str] = None) -> Dict[str, float]:
 
 # Výchozí přepisy z configu (použijí se, když volající nepředá explicitní `params`).
 _ACTIVE_OVERRIDES: Dict[str, float] = load_tuned_params()
+
+
+# --- Ablacní prepinace signalu (TODO logika predikce; vychozi = vse zapnute) ---
+# Slouzi vylucne pro reprodukovatelny ablacni backtest (app/statistics/backtest.py
+# --ablation) a testy. Produktni beh nikdy prepinace nemeni: vychozi stav je
+# True pro vsechny signaly a zadny produktni kod je nesmi zapsat.
+SIGNAL_SWITCH_KEYS = ("recency_weighting", "ewma_form", "xg_elo")
+_SIGNAL_SWITCH_KEYS = SIGNAL_SWITCH_KEYS
+_SIGNAL_SWITCHES: Dict[str, bool] = {key: True for key in SIGNAL_SWITCH_KEYS}
+
+
+def get_signal_switches() -> Dict[str, bool]:
+    """Vraci aktualni ablacni prepinace signalu (True = signal zapnuty)."""
+    return dict(_SIGNAL_SWITCHES)
+
+
+def set_signal_switches(**flags: bool) -> Dict[str, bool]:
+    """Nastavi vybrane prepinace (nezname klice ignoruje) a vrati novy stav."""
+    for key, value in flags.items():
+        if key in _SIGNAL_SWITCH_KEYS:
+            _SIGNAL_SWITCHES[key] = bool(value)
+    return get_signal_switches()
+
+
+def reset_signal_switches() -> None:
+    """Obnovi vychozi produktni stav (vsechny signaly zapnute)."""
+    for key in _SIGNAL_SWITCH_KEYS:
+        _SIGNAL_SWITCHES[key] = True

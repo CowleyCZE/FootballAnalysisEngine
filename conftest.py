@@ -29,6 +29,18 @@ def _isolate_environment(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _default_signal_switches(monkeypatch):
+    """Ablační přepínače signálů se v testech vždy vrací na produkční výchozí stav (vše True).
+
+    Ablační backtest i testy přepínačů si své přepínače nastavují samy;
+    fixture zabraňuje jejich údniku mezi testy.
+    """
+    from app.statistics import score_predictor as sp
+
+    monkeypatch.setattr(sp, "_SIGNAL_SWITCHES", {key: True for key in sp.SIGNAL_SWITCH_KEYS})
+
+
+@pytest.fixture(autouse=True)
 def _default_model_params(monkeypatch):
     """Testy modelu nesmí záviset na `config/model_params.yaml` (TODO 11.22).
 

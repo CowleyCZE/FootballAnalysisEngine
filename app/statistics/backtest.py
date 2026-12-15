@@ -579,6 +579,149 @@ def retune_hint(matches_now: int, config_path: str = "config/model_params.yaml",
             "note": f"{new} nových zápasů od posledního ladnění (limit {every})."}
 
 
+# --- Ablace signálů nedávné formy (TODO logika predikce) -------------------------------------
+
+# Varianty ablace: produkční reference, statistické jádro, jádro + jeden signál
+# a kompletní model bez jedné korekce. Produktní výchozí nastavení se nemění —
+# přepínače žijí jen uvnitř jedné varianty běhu.
+ABLATION_VARIANTS: Dict[str, Dict[str, bool]] = {
+    "reference": {},
+    "core": {"recency_weighting": False, "ewma_form": False, "xg_elo": False},
+    "core_plus_recency": {"ewma_form": False, "xg_elo": False},
+    "core_plus_ewma": {"recency_weighting": False, "xg_elo": False},
+    "core_plus_xg_elo": {"recency_weighting": False, "ewma_form": False},
+    "full_minus_recency": {"recency_weighting": False},
+    "full_minus_ewma": {"ewma_form": False},
+    "full_minus_xg_elo": {"xg_elo": False},
+}
+
+
+def _league_xg_events(db_path: str, kickoff: str, competition: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Všechny xG pozorování soutěže před kickoffem (point-in-time, bez úniku budoucnosti)."""
+    sql = (
+        "SELECT m.scheduled_at AS scheduled_at, m.home_team_id, m.away_team_id, "
+        "ms.home_xg, ms.away_xg, ms.home_npxg, ms.away_npxg, ms.home_gs_adj_xg, ms.away_gs_adj_xg "
+        "FROM matches m JOIN match_statistics ms ON ms.match_id = m.id "
+        "WHERE ms.home_xg IS NOT NULL AND ms.away_xg IS NOT NULL AND m.scheduled_at < ?"
+    )
+    params: List[Any] = [kickoff]
+    if competition:
+        sql += " AND (m.competition = ? OR m.competition_id IN (SELECT id FROM competitions WHERE name = ?))"
+        params += [competition, competition]
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def _ablation_team_features(inp: Mapping[str, Any], xg_events: Sequence[Mapping[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Point-in-time team features (npxG EWMA, game-state, xg_elo) pro oba týmy."""
+    from app.statistics.team_features import calculate_team_features
+
+    home_features = calculate_team_features(int(inp["home_team_id"]), list(inp["rows"]), list(xg_events))
+    away_features = calculate_team_features(int(inp["away_team_id"]), list(inp["rows"]), list(xg_events))
+    return {"home": home_features, "away": away_features}
+
+
+def _score_ablation_inputs(inputs: Sequence[Mapping[str, Any]], db_path: str,
+                           competition: Optional[str], switches: Optional[Mapping[str, bool]] = None,
+                           params: Optional[Mapping[str, float]] = None) -> List[Dict[str, Any]]:
+    """Ohodnotí vstupy s dočasněm zapnutím/vypnutím ablačních přepínačů."""
+    from app.statistics import score_predictor as sp
+
+    sp.set_signal_switches(**(switches or {}))
+    try:
+        cfg = ModelParams.resolve(params)
+        scored: List[Dict[str, Any]] = []
+        for inp in inputs:
+            features = _ablation_team_features(inp, _league_xg_events(db_path, inp["scheduled_at"], competition))
+            pred = ExactScorePredictor.predict(
+                list(inp["rows"]), int(inp["home_team_id"]), int(inp["away_team_id"]),
+                h2h_rows=list(inp["h2h_rows"]), league_stats=inp["league_stats"], league_rows=inp["league_rows"],
+                team_features=features, params=cfg,
+            )
+            if not pred:
+                continue
+            item = score_one(pred, int(inp["home_goals"]), int(inp["away_goals"]))
+            item["match_id"] = int(inp["match_id"])
+            item["scheduled_at"] = inp["scheduled_at"]
+            scored.append(item)
+        return scored
+    finally:
+        sp.reset_signal_switches()
+
+
+def paired_difference_ci(reference: Sequence[Mapping[str, Any]], variant: Sequence[Mapping[str, Any]],
+                         metric: str = "brier") -> Dict[str, Any]:
+    """Párový rozdíl metriky variant-proti-referenci na společných zápasech + 95 % CI."""
+    ref_map = {int(it["match_id"]): float(it[metric]) for it in reference if it.get("match_id") is not None}
+    diffs = [float(it[metric]) - ref_map[int(it["match_id"])]
+             for it in variant if it.get("match_id") is not None and int(it["match_id"]) in ref_map]
+    n = len(diffs)
+    if n == 0:
+        return {"n": 0}
+    mean = sum(diffs) / n
+    if n > 1:
+        variance = sum((d - mean) ** 2 for d in diffs) / (n - 1)
+        se = math.sqrt(max(variance, 0.0) / n)
+    else:
+        se = None
+    ci = [round(mean - 1.96 * se, 5), round(mean + 1.96 * se, 5)] if se is not None else None
+    return {"n": n, "mean_diff": round(mean, 5), "ci95": ci}
+
+
+def ablation_report(db_path: str, competition: Optional[str] = None, min_history: int = 5,
+                    dev_fraction: float = TRAIN_FRACTION, valid_fraction: float = VALID_FRACTION,
+                    config_path: str = "config/model_params.yaml",
+                    variants: Optional[Mapping[str, Mapping[str, bool]]] = None) -> Dict[str, Any]:
+    """Ablační backtest signálů nedávné formy na společných zápasech.
+
+    Stejné zápasy, stejné časové hranice a stejná nastavení pro všechny varianty;
+    produkční výchozí (config/model_params.yaml + všechny signály) zůstává referencí.
+    Výběr varianty se čte z validační části; test slouží jen k závěrečnému hlášení.
+    """
+    inputs = build_inputs(db_path, competition, min_history)
+    dev, valid, test = time_split(inputs, dev_fraction, valid_fraction)
+    tuned = load_tuned_params(config_path)
+    variant_map = dict(variants if variants is not None else ABLATION_VARIANTS)
+
+    results: Dict[str, Any] = {}
+    reference_test: List[Dict[str, Any]] = []
+    for name, switches in variant_map.items():
+        segments: Dict[str, List[Dict[str, Any]]] = {}
+        for segment, group in (("dev", dev), ("valid", valid), ("test", test)):
+            segments[segment] = _score_ablation_inputs(group, db_path, competition, switches)
+        if name == "reference":
+            reference_test = segments["test"]
+        results[name] = {
+            "switches": {k: bool(v) for k, v in {**{key: True for key in (
+                "recency_weighting", "ewma_form", "xg_elo")}, **(switches or {})}.items()},
+            "dev": summarize(segments["dev"]),
+            "valid": summarize(segments["valid"]),
+            "test": summarize(segments["test"]),
+            "paired_vs_reference_test": None,
+        }
+    for name, data in results.items():
+        if name == "reference" or not data["test"].get("n"):
+            continue
+        variant_items = _score_ablation_inputs(test, db_path, competition, variant_map[name])
+        data["paired_vs_reference_test"] = paired_difference_ci(reference_test, variant_items)
+
+    eligible = {name: data for name, data in results.items() if data["valid"].get("n", 0) > 0}
+    selected = min(eligible, key=lambda name: (round(eligible[name]["valid"].get("brier", float("inf")), 6), name)) if eligible else None
+    return {
+        "cutoff": "kickoff (jen informace dostupné před výkopem, včetně ratingů, ligových průměrů a xG)",
+        "tuned_params_used": bool(tuned),
+        "n_total": len(inputs), "n_dev": len(dev), "n_valid": len(valid), "n_test": len(test),
+        "periods": {"dev": _period(dev), "valid": _period(valid), "test": _period(test)},
+        "variants": results,
+        "selected_by_validation": selected,
+        "note": (
+            "Výběr podle validační části; testovací úsek slouží jen k závěrečnému srovnání. "
+            "Malé nebo nejisté rozdíly nejsou důkazem zlepšení."
+        ),
+    }
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Backtest a kalibrace modelu přesného skóre")
     parser.add_argument("--db", default="database/football.db")
@@ -592,6 +735,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--config-path", default="config/model_params.yaml")
     parser.add_argument("--validate-xg-weight", action="store_true",
                         help="Porovnat v\u00e1hu g\u00f3ly/xG (pouze g\u00f3ly, blend, pouze xG) na valida\u010dn\u00ed \u010d\u00e1sti; test z\u016fst\u00e1v\u00e1 nedot\u010den\u00fd")
+    parser.add_argument("--ablation", action="store_true",
+                        help="Abla\u010dn\u00ed backtest sign\u00e1l\u016f ned\u00e1vn\u00e9 formy (reference, j\u00e1dro, +/− jeden sign\u00e1l)")
     parser.add_argument("--fit-calibration", action="store_true",
                         help="Fitovat Platt kalibr\u00e1tor z \u017eiv\u00fdch out-of-sample predikc\u00ed (config jen p\u0159i potvrzen\u00e9m p\u0159\u00ednosu)")
     parser.add_argument("--calibration-path", default="config/calibration_params.json")
@@ -620,6 +765,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"  1-X-2: {base['accuracy_1x2']*100:.1f} % (vždy domácí: {base['baseline_accuracy_home_always']*100:.1f} %) | "
               f"Brier {base['brier']} (klimatologie {base['baseline_brier']}, skill {base['brier_skill']}) | "
               f"přesné skóre {base['exact_score_hit']*100:.1f} % | MAE gólů {base['goals_mae']}")
+    if args.ablation:
+        abl = ablation_report(args.db, args.competition, args.min_history, config_path=args.config_path)
+        report["ablation"] = abl
+        print("  Ablace sign\u00e1l\u016f (Brier na dev/valid/test, rozd\u00edl oproti referenci na testu):")
+        for name, data in abl["variants"].items():
+            paired = data.get("paired_vs_reference_test") or {}
+            print(f"    {name}: n={data['test'].get('n', 0)} "
+                  f"dev {data['dev'].get('brier')} / valid {data['valid'].get('brier')} / test {data['test'].get('brier')}"
+                  + (f" | \u0394Brier {paired.get('mean_diff')} CI95 {paired.get('ci95')}" if paired.get("n") else ""))
+        print(f"  Vybr\u00e1no podle validace: {abl['selected_by_validation']}")
     if args.fit_calibration:
         from app.statistics.calibration import fit_calibration_artifact
         fit = fit_calibration_artifact(args.db, config_path=args.calibration_path,
