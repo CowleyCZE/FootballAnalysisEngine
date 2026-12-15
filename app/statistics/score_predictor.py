@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from app.statistics.calibration import PlattCalibrator
 from app.statistics.form import FormEngine
-from app.statistics.team_rating import compute_xg_team_ratings
+from app.statistics.team_rating import compute_dc_mle_ratings, compute_xg_team_ratings
 
 
 # Rozsahy laditelných parametrů (TODO 11.10 bod 2); chrání model před absurdními hodnotami.
@@ -309,26 +309,41 @@ class ExactScorePredictor:
 
         ratings: Dict[int, Tuple[float, float]] = {}
         xg_ratings_used = False
+        # Rating engine: výchozí "heuristic" = produkční chování (xG heuristika / iterativní góly).
+        # "dc_mle" je experimentální časově vážený Dixon-Coles MLE (TODO Přesnost tipů - opponent_ratings);
+        # nemá-li dost dat pro oba týmy, padá zpět na produkční řetězec.
         if league_rows and len(league_rows) >= cls.MIN_LEAGUE_MATCHES:
-            xg_ratings = compute_xg_team_ratings(
-                league_rows,
-                league_mean,
-                iterations=cls.RATING_ITERATIONS,
-                shrink=cfg["RATING_SHRINK"],
-                rating_min=cfg["RATING_MIN"],
-                rating_max=cfg["RATING_MAX"],
-            )
-            if xg_ratings and home_team_id in xg_ratings and away_team_id in xg_ratings:
-                ratings = xg_ratings
-                xg_ratings_used = True
-            else:
-                ratings = cls.opponent_ratings(
+            dc_ratings: Dict[int, Tuple[float, float]] = {}
+            if get_rating_engine() == "dc_mle":
+                dc_ratings = compute_dc_mle_ratings(
                     league_rows,
                     league_mean,
                     rating_min=cfg["RATING_MIN"],
                     rating_max=cfg["RATING_MAX"],
-                    rating_shrink=cfg["RATING_SHRINK"],
+                    shrink=cfg["RATING_SHRINK"],
                 )
+            if dc_ratings and home_team_id in dc_ratings and away_team_id in dc_ratings:
+                ratings = dc_ratings
+            else:
+                xg_ratings = compute_xg_team_ratings(
+                    league_rows,
+                    league_mean,
+                    iterations=cls.RATING_ITERATIONS,
+                    shrink=cfg["RATING_SHRINK"],
+                    rating_min=cfg["RATING_MIN"],
+                    rating_max=cfg["RATING_MAX"],
+                )
+                if xg_ratings and home_team_id in xg_ratings and away_team_id in xg_ratings:
+                    ratings = xg_ratings
+                    xg_ratings_used = True
+                else:
+                    ratings = cls.opponent_ratings(
+                        league_rows,
+                        league_mean,
+                        rating_min=cfg["RATING_MIN"],
+                        rating_max=cfg["RATING_MAX"],
+                        rating_shrink=cfg["RATING_SHRINK"],
+                    )
         home_rates = cls._team_rates(
             rows, home_team_id, "home", league_mean, ratings or None,
             prior_weight=cfg["PRIOR_WEIGHT"], form_decay=cfg["FORM_DECAY"], xg_weight=cfg["XG_WEIGHT"],
@@ -692,3 +707,30 @@ def reset_signal_switches() -> None:
     """Obnovi vychozi produktni stav (vsechny signaly zapnute)."""
     for key in _SIGNAL_SWITCH_KEYS:
         _SIGNAL_SWITCHES[key] = True
+
+
+# --- Rating engine (TODO Presnost tipu - opponent_ratings; experimentalni, vychozi "heuristic") ---
+# Podobne ablacnim prepinacum slouzi jen pro reprodukovatelny backtest a testy.
+# Produkce nikdy engine nemeni: vychozi "heuristic" je produktni chovani.
+RATING_ENGINES = ("heuristic", "dc_mle")
+_RATING_ENGINE = "heuristic"
+
+
+def get_rating_engine() -> str:
+    """Vraci aktivni rating engine (vychozi 'heuristic')."""
+    return _RATING_ENGINE
+
+
+def set_rating_engine(engine: str) -> str:
+    """Nastavi rating engine ('heuristic' nebo 'dc_mle') a vrati novy stav."""
+    global _RATING_ENGINE
+    if engine not in RATING_ENGINES:
+        raise ValueError(f"Nezname rating engine: {engine!r}")
+    _RATING_ENGINE = engine
+    return _RATING_ENGINE
+
+
+def reset_rating_engine() -> None:
+    """Obnovi vychozi produktni rating engine ('heuristic')."""
+    global _RATING_ENGINE
+    _RATING_ENGINE = "heuristic"

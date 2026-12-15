@@ -152,6 +152,15 @@ matches the EWMA form multiplier showed no measurable benefit (paired ΔBrier �
 15. 12. 2026 (user decision A, model bumped v7 → v8). EWMA form stays reported
 in `factors.ewma_form` for transparency. `FORM_DECAY` and `xg_elo` remain active.
 
+Experimental Dixon-Coles MLE ratings (16. 12. 2026, `docs/form_signal_ablation.md` §9):
+`compute_dc_mle_ratings` in `app/statistics/team_rating.py` fits time-weighted
+attack/defence ratings by maximum likelihood (exponential decay, `xi = 0.0030/day`).
+It is off by default — production still uses the heuristic ratings — and can be
+enabled per run via the `dc_mle` rating engine or evaluated with
+`python -m app.statistics.backtest --ablation` (variants `dc_mle`, `core_dc_mle`).
+Local evidence is inconclusive (test n=15); do not enable in production without
+held-out results.
+
 Every prediction contains `factors`, `sample_size`, the expected goals and the
 three 1X2 probabilities so the result can be reviewed rather than treated as a
 black box. Missing optional context is ignored; it is never invented.

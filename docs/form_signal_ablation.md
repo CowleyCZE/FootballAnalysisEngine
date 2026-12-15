@@ -179,3 +179,41 @@ Interpretace (n = 197 na testu, n = 91 na validaci):
 | absence/úinava/kontext | stále neověřeno — vyžaduje point-in-time snapshoty |
 
 **Rozhodnutí uživatele (15. 12. 2026, varianta A):** EWMA multiplikátor odstraněn z produkce, model verze zvýšena na `poisson-dc-context-v8`. `FormEngine.calculate_ewma_form` zůstává jako informativní faktor ve `factors.ewma_form`; ablační přepínač `ewma_form` byl z relevančních variant odstraněn. Související TODO bod (dvojí započtení formy) tímto uzavřen.
+
+
+## 9. Experimentální Dixon-Coles MLE ratingy (16. 12. 2026)
+
+Navazující TODO bod `[Přesnost tipů - score_predictor / opponent_ratings]`: heuristický
+3-iterační výpočet síly soupeřů nemá časový úbytek (starý zápas váží stejně jako
+včerejší). Byl implementován experimentální časově vážený Dixon-Coles MLE odhad:
+
+- **Implementace:** `app/statistics/team_rating.py::compute_dc_mle_ratings` — vážená
+  maximum likelihood (Poisson, log-link) s exponenciálním poklesem váh zápasů podle
+  stáří (`exp(-xi * dny)`, výchozí `xi = 0.0030/den`, poloviční váha po ~231 dnech).
+  Uzavřené kroky koordinátního ascentu (monotonní konvergence), čistý Python bez
+  numpy/scipy. Symetrický model bez samostatného členu domácí výhody (tu řeší
+  downstream venue split v `_team_rates`), stejná shrinkage a limity jako heuristika.
+  Cutoff-safe: počítá vždy jen z dodaných zapasů; reference pro váhy je nejnovější zápas.
+- **Zapnutí:** rating engine `dc_mle` (`sp.set_rating_engine("dc_mle")`); výchozí
+  `"heuristic"` = produkční chování. Ablační varianty `dc_mle` (plný model s MLE
+  ratingy) a `core_dc_mle` (jádro + MLE ratingy) v `backtest.py --ablation`.
+- **Testy:** `tests/statistics/test_dc_mle_ratings.py` (7 testů) — pořadí ratingů podle
+  vstřelených/inkasovaných gólů, přednost nedávné formy při úbytku, nulový xi = rovnoměrné
+  váhy, prázdné/neplatné vstupy, normalizace a limity, přepnutí enginu mění predikci a
+  reset vrací produkci.
+- **Lokální ablace (temp DB, 91 zápasů Chance Ligy, 48 vyhodnotitelných, test n=15):**
+
+| Varianta | Brier dev | Brier valid | Brier test | ΔBrier test vs. ref. | CI95 |
+|---|---|---|---|---|---|
+| reference (produkce) | 0.57580 | 0.53896 | 0.82729 | — | — |
+| dc_mle | 0.57765 | 0.53457 | 0.81554 | −0.01175 | [−0.02995, +0.00645] |
+| core_dc_mle | 0.58343 | 0.55291 | 0.79339 | −0.03390 | [−0.08276, +0.01495] |
+
+- **Závěr: zatím nerozhodnout.** `dc_mle` vyhrál validační část (0.53457 vs. 0.53896)
+  a na testu je směrověně lepší, ale při n=15 je CI široké a zahrnuje nulu — není to
+  průkazné zlepšení. Produkční výchozí zůstává `"heuristic"`. Pro rozhodnutí je
+  potřeba produkční ablace všech variant (příkaz níže) na větším vzorku.
+
+**Příkaz pro produkční ověření (AI v CLI, read-only DB):**
+`python -m app.statistics.backtest --competition "Chance Liga" --ablation --report docs/backtest_ablation_dc_mle.json`
+(nyní zahrnuje i varianty `dc_mle` a `core_dc_mle`; výchozí produkce se nijak nemění).

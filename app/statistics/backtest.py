@@ -584,13 +584,16 @@ def retune_hint(matches_now: int, config_path: str = "config/model_params.yaml",
 # Varianty ablace: produkční reference, statistické jádro, jádro + jeden signál
 # a kompletní model bez jedné korekce. Produktní výchozí nastavení se nemění —
 # přepínače žijí jen uvnitř jedné varianty běhu.
-ABLATION_VARIANTS: Dict[str, Dict[str, bool]] = {
+ABLATION_VARIANTS: Dict[str, Dict[str, Any]] = {
     "reference": {},
     "core": {"recency_weighting": False, "xg_elo": False},
     "core_plus_recency": {"xg_elo": False},
     "core_plus_xg_elo": {"recency_weighting": False},
     "full_minus_recency": {"recency_weighting": False},
     "full_minus_xg_elo": {"xg_elo": False},
+    # Experimentální rating engine (TODO Přesnost tipů - opponent_ratings): časově vážený DC MLE.
+    "dc_mle": {"rating_engine": "dc_mle"},
+    "core_dc_mle": {"recency_weighting": False, "xg_elo": False, "rating_engine": "dc_mle"},
 }
 
 
@@ -626,7 +629,12 @@ def _score_ablation_inputs(inputs: Sequence[Mapping[str, Any]], db_path: str,
     """Ohodnotí vstupy s dočasněm zapnutím/vypnutím ablačních přepínačů."""
     from app.statistics import score_predictor as sp
 
-    sp.set_signal_switches(**(switches or {}))
+    variant = dict(switches or {})
+    engine = str(variant.pop("rating_engine", None) or "heuristic")
+    sp.reset_rating_engine()
+    if engine != "heuristic":
+        sp.set_rating_engine(engine)
+    sp.set_signal_switches(**variant)
     try:
         cfg = ModelParams.resolve(params)
         scored: List[Dict[str, Any]] = []
@@ -646,6 +654,7 @@ def _score_ablation_inputs(inputs: Sequence[Mapping[str, Any]], db_path: str,
         return scored
     finally:
         sp.reset_signal_switches()
+        sp.reset_rating_engine()
 
 
 def paired_difference_ci(reference: Sequence[Mapping[str, Any]], variant: Sequence[Mapping[str, Any]],
@@ -690,9 +699,10 @@ def ablation_report(db_path: str, competition: Optional[str] = None, min_history
             segments[segment] = _score_ablation_inputs(group, db_path, competition, switches)
         if name == "reference":
             reference_test = segments["test"]
+        clean_switches = {k: v for k, v in (switches or {}).items() if k in ("recency_weighting", "xg_elo")}
         results[name] = {
-            "switches": {k: bool(v) for k, v in {**{key: True for key in (
-                "recency_weighting", "xg_elo")}, **(switches or {})}.items()},
+            "switches": {**{key: True for key in ("recency_weighting", "xg_elo")}, **clean_switches},
+            "rating_engine": str((switches or {}).get("rating_engine", "heuristic")),
             "dev": summarize(segments["dev"]),
             "valid": summarize(segments["valid"]),
             "test": summarize(segments["test"]),

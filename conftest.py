@@ -38,6 +38,8 @@ def _default_signal_switches(monkeypatch):
     from app.statistics import score_predictor as sp
 
     monkeypatch.setattr(sp, "_SIGNAL_SWITCHES", {key: True for key in sp.SIGNAL_SWITCH_KEYS})
+    # Rating engine (experimentální DC MLE) se také vždy vrací na produkční výchozí "heuristic".
+    monkeypatch.setattr(sp, "_RATING_ENGINE", "heuristic")
 
 
 @pytest.fixture(autouse=True)
