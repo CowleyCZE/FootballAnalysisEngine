@@ -52,4 +52,5 @@ def test_predict_survives_unplayed_rows_in_history():
         league_rows=played,
     )
     assert result is not None
-    assert abs(result["home_win_probability"] + result["draw_probability"] + result["away_win_probability"] - 1.0) < 1e-6
+    # Pravdepodobnosti se zaokrouhluji na 6 desetinnych mist -> soucet muze byt mimo o 1.5e-6.
+    assert abs(result["home_win_probability"] + result["draw_probability"] + result["away_win_probability"] - 1.0) < 2e-6

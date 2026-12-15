@@ -82,7 +82,7 @@ class ModelParams:
 
 
 class ExactScorePredictor:
-    MODEL_VERSION = "poisson-dc-context-v7"
+    MODEL_VERSION = "poisson-dc-context-v8"
     MAX_GOALS = 7
     DC_RHO = -0.08  # Dixon-Coles dependence for 0-0 / 1-0 / 0-1 / 1-1
     DRAW_INFLATION = 1.0  # korekce remíz (1.0 = vypnuto; >1.0 zvyšuje pravděpodobnost remíz)
@@ -347,17 +347,12 @@ class ExactScorePredictor:
         else:
             away_attack, away_defence, away_n, away_split = away_rates
 
-        # EWMA form (xGD, GD, points, venue split, opponent strength)
+        # EWMA forma (xGD, GD, body, venue split, síla soupeře) — jen informativní faktor.
+        # Multiplikátor byl odstraněn z produkce (rozhodnutí uživatele A, 15. 12. 2026):
+        # ablace na 654 zápasech ukázala měřitelný přínos ≈ 0 (párový ΔBrier −0.00009,
+        # CI95 [−0.0033, +0.0031]) a redundanci s FORM_DECAY v _team_rates.
         home_ewma_form = FormEngine.calculate_ewma_form(rows, home_team_id, venue="home", ratings=ratings or None)
         away_ewma_form = FormEngine.calculate_ewma_form(rows, away_team_id, venue="away", ratings=ratings or None)
-        if switches.get("ewma_form", True) and home_ewma_form["sample_size"] >= 3 and home_ewma_form["form_score"] is not None:
-            f_mult = max(0.92, min(1.08, 1.0 + 0.03 * float(home_ewma_form["form_score"])))
-            home_attack *= f_mult
-            home_defence /= f_mult
-        if switches.get("ewma_form", True) and away_ewma_form["sample_size"] >= 3 and away_ewma_form["form_score"] is not None:
-            f_mult = max(0.92, min(1.08, 1.0 + 0.03 * float(away_ewma_form["form_score"])))
-            away_attack *= f_mult
-            away_defence /= f_mult
 
         xg_used: Dict[str, Any] = {}
         home_values = [home_attack, home_defence]
@@ -675,7 +670,7 @@ _ACTIVE_OVERRIDES: Dict[str, float] = load_tuned_params()
 # Slouzi vylucne pro reprodukovatelny ablacni backtest (app/statistics/backtest.py
 # --ablation) a testy. Produktni beh nikdy prepinace nemeni: vychozi stav je
 # True pro vsechny signaly a zadny produktni kod je nesmi zapsat.
-SIGNAL_SWITCH_KEYS = ("recency_weighting", "ewma_form", "xg_elo")
+SIGNAL_SWITCH_KEYS = ("recency_weighting", "xg_elo")
 _SIGNAL_SWITCH_KEYS = SIGNAL_SWITCH_KEYS
 _SIGNAL_SWITCHES: Dict[str, bool] = {key: True for key in SIGNAL_SWITCH_KEYS}
 

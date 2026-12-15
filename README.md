@@ -128,13 +128,14 @@ Execute unit, integration, recovery, and E2E tests:
 python -m pytest
 ```
 
-Aktuální stav (10. 12. 2026): **1018 passed, 1 failed** – známé selhání `test_ewma_weights_recent_matches_higher`; crawler testy navíc vyžadují balíček `tqdm` (~40 s).
+Aktuální stav (13. 12. 2026): **1098 passed, 1 skipped, 0 failed** – dřívější známé selhání `test_ewma_weights_recent_matches_higher` bylo opraveno normalizací EWMA váh (commit `388bd6b`); crawler testy vyžadují balíček `tqdm` (~40 s).
 
 ## Exact-score prediction
 
 The statistical phase now produces an explainable exact-score distribution with
-model version `poisson-dc-context-v7` (suffixed `+tuned` when parameters from
-`config/model_params.yaml` are applied). It combines:
+model version `poisson-dc-context-v8` (suffixed `+tuned` when parameters from
+`config/model_params.yaml` are applied; v8 removed the EWMA form multiplier —
+see the ablation note below). It combines:
 
 - recent form and goals/xG with exponential recency weighting,
 - a venue split that shrinks toward all matches when the split sample is small,
@@ -143,6 +144,13 @@ model version `poisson-dc-context-v7` (suffixed `+tuned` when parameters from
 - bounded context adjustments for fatigue, absences/multipliers, rivalry,
   and style matchup,
 - normalized probabilities for the complete 0–7 goal grid and the most likely score.
+
+Form-signal ablation (13.–15. 12. 2026, `docs/form_signal_ablation.md`): on 654 Chance Liga
+matches the EWMA form multiplier showed no measurable benefit (paired ΔBrier −0.00009,
+95% CI [−0.0033, +0.0031]) and duplicated the recency weighting already applied by
+`FORM_DECAY` in `_team_rates` — it was therefore removed from production on
+15. 12. 2026 (user decision A, model bumped v7 → v8). EWMA form stays reported
+in `factors.ewma_form` for transparency. `FORM_DECAY` and `xg_elo` remain active.
 
 Every prediction contains `factors`, `sample_size`, the expected goals and the
 three 1X2 probabilities so the result can be reviewed rather than treated as a

@@ -586,12 +586,10 @@ def retune_hint(matches_now: int, config_path: str = "config/model_params.yaml",
 # přepínače žijí jen uvnitř jedné varianty běhu.
 ABLATION_VARIANTS: Dict[str, Dict[str, bool]] = {
     "reference": {},
-    "core": {"recency_weighting": False, "ewma_form": False, "xg_elo": False},
-    "core_plus_recency": {"ewma_form": False, "xg_elo": False},
-    "core_plus_ewma": {"recency_weighting": False, "xg_elo": False},
-    "core_plus_xg_elo": {"recency_weighting": False, "ewma_form": False},
+    "core": {"recency_weighting": False, "xg_elo": False},
+    "core_plus_recency": {"xg_elo": False},
+    "core_plus_xg_elo": {"recency_weighting": False},
     "full_minus_recency": {"recency_weighting": False},
-    "full_minus_ewma": {"ewma_form": False},
     "full_minus_xg_elo": {"xg_elo": False},
 }
 
@@ -694,7 +692,7 @@ def ablation_report(db_path: str, competition: Optional[str] = None, min_history
             reference_test = segments["test"]
         results[name] = {
             "switches": {k: bool(v) for k, v in {**{key: True for key in (
-                "recency_weighting", "ewma_form", "xg_elo")}, **(switches or {})}.items()},
+                "recency_weighting", "xg_elo")}, **(switches or {})}.items()},
             "dev": summarize(segments["dev"]),
             "valid": summarize(segments["valid"]),
             "test": summarize(segments["test"]),

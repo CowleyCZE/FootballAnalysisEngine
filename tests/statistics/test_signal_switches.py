@@ -25,28 +25,34 @@ ROWS = [
 
 def test_switches_default_all_on_and_reset():
     sp.reset_signal_switches()
-    assert sp.get_signal_switches() == {"recency_weighting": True, "ewma_form": True, "xg_elo": True}
-    sp.set_signal_switches(ewma_form=False)
-    assert sp.get_signal_switches()["ewma_form"] is False
+    assert sp.get_signal_switches() == {"recency_weighting": True, "xg_elo": True}
+    sp.set_signal_switches(recency_weighting=False)
+    assert sp.get_signal_switches()["recency_weighting"] is False
     sp.reset_signal_switches()
-    assert sp.get_signal_switches()["ewma_form"] is True
+    assert sp.get_signal_switches()["recency_weighting"] is True
 
 
 def test_switches_ignore_unknown_keys():
-    sp.set_signal_switches(nonexistent=False)
+    # ewma_form byl odstranen z produkce (rozhodnuti A, 15. 12. 2026) -> zasilani je ignorovano.
+    sp.set_signal_switches(ewma_form=False, nonexistent=False)
+    assert "ewma_form" not in sp.get_signal_switches()
     assert "nonexistent" not in sp.get_signal_switches()
 
 
-def test_ewma_switch_changes_prediction_output():
+def test_ewma_form_is_informational_only(monkeypatch):
+    # Po odstraneni EWMA multiplikatoru (rozhodnuti A, 15. 12. 2026) nesmi extremni
+    # form_score zmenit predikce; faktor zustava jen ve factors pro transparentnost.
     sp.reset_signal_switches()
-    on = sp.ExactScorePredictor.predict(list(ROWS), 1, 5)
-    sp.set_signal_switches(ewma_form=False)
-    off = sp.ExactScorePredictor.predict(list(ROWS), 1, 5)
-    sp.reset_signal_switches()
-    assert on is not None and off is not None
-    # EWMA multiplier muze byt 1.0 (neutralni forma), takze porovname faktory i vystup.
-    assert (on["expected_home_goals"], on["expected_away_goals"]) != (off["expected_home_goals"], off["expected_away_goals"]) \
-        or on["factors"]["ewma_form"]["home"]["form_score"] != 0.0
+    base = sp.ExactScorePredictor.predict(list(ROWS), 1, 5)
+    extreme = {"sample_size": 10, "xg_sample_size": 10, "venue_split_used": False,
+               "gd_ewma": 3.0, "xgd_ewma": 3.0, "points_ewma": 1.0,
+               "avg_opponent_strength": 1.0, "form_score": 3.0}
+    monkeypatch.setattr(sp.FormEngine, "calculate_ewma_form", classmethod(lambda cls, *a, **k: dict(extreme)))
+    affected = sp.ExactScorePredictor.predict(list(ROWS), 1, 5)
+    monkeypatch.undo()
+    assert base is not None and affected is not None
+    assert (base["expected_home_goals"], base["expected_away_goals"]) == (affected["expected_home_goals"], affected["expected_away_goals"])
+    assert affected["factors"]["ewma_form"]["home"]["form_score"] == 3.0
 
 
 def test_recency_switch_zeroes_form_decay():

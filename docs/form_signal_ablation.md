@@ -177,3 +177,5 @@ Interpretace (n = 197 na testu, n = 91 na validaci):
 | EWMA forma (multiplikátor) | **neutrální** — odstranit lze jako zjednodušení bez měřitelné ztráty (Rule 5 rozhodnutí uživatele); výkonově to není ani zlepšení, ani zhoršení |
 | xg_elo | ponechat (složený signál, slabě kladný) |
 | absence/úinava/kontext | stále neověřeno — vyžaduje point-in-time snapshoty |
+
+**Rozhodnutí uživatele (15. 12. 2026, varianta A):** EWMA multiplikátor odstraněn z produkce, model verze zvýšena na `poisson-dc-context-v8`. `FormEngine.calculate_ewma_form` zůstává jako informativní faktor ve `factors.ewma_form`; ablační přepínač `ewma_form` byl z relevančních variant odstraněn. Související TODO bod (dvojí započtení formy) tímto uzavřen.
