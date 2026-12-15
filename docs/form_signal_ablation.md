@@ -217,3 +217,28 @@ včerejší). Byl implementován experimentální časově vážený Dixon-Coles
 **Příkaz pro produkční ověření (AI v CLI, read-only DB):**
 `python -m app.statistics.backtest --competition "Chance Liga" --ablation --report docs/backtest_ablation_dc_mle.json`
 (nyní zahrnuje i varianty `dc_mle` a `core_dc_mle`; výchozí produkce se nijak nemění).
+
+
+## 10. Produkční ověření DC MLE ratingů (16. 12. 2026, AI v CLI)
+
+Produkční ablace na plném DB (654 zápasů Chance Ligy, tuned params; report
+`docs/backtest_ablation_dc_mle.json`, commit `f0a6f9b`; segmenty dev 366 / valid 91 / test 197,
+test 2021-04–2026-12):
+
+| Varianta | Engine | Brier valid | Brier test | ΔBrier test vs. ref. (n=197) | CI95 |
+|---|---|---|---|---|---|
+| reference | heuristic | 0.60335 | 0.58926 | — | — |
+| dc_mle | dc_mle | 0.59759 | 0.58995 | +0.00069 | [−0.0062, +0.00758] |
+| core_dc_mle | dc_mle | 0.58824 | 0.59951 | +0.01025 | [−0.00519, +0.02569] |
+
+- **dc_mle vs. reference: měşitelný přínos ≈ 0.** Párový rozdíl na testu +0.00069 s
+  CI zahrnujícím nulu, bodový odhad márně horší. Časové vážení ratingů při výchozím
+  `xi = 0.0030/den` nepřináší zlepšení proti nečasově vážené heuristice.
+- **core_dc_mle vyhrál validaci (0.58824), ale na testu je horší** (+0.01025, CI zahrnuje
+  nulu) — stejný přeladění na validační část jako "core" v §8. Nerozhodovat podle jedné
+  validační části se opět potvrdilo.
+- **Závěr (17. 12. 2026):** nahrazení heuristických ratingů MLE není prokázané; produkční
+  výchozí zůstává `"heuristic"`. `compute_dc_mle_ratings` zůstává jako experimentální
+  engine (`dc_mle`) pro budoucí přeladění (např. ladění `xi` jen na validační části, nebo
+  znovuvyhodnocení po přibití dalších sezón). TODO bod [Přesnost tipů - opponent_ratings]
+  tímto uzavřen s vyhodnocením.
