@@ -9,13 +9,24 @@ MIN_VENUE_SPLIT_MATCHES = 3
 
 
 def _ewma(values: List[float], alpha: float = DEFAULT_EWMA_ALPHA) -> Optional[float]:
+    """Normalizovaná EWMA s konečným oknem (oprava TODO tests/statistics).
+
+    Vstup je od nejstaršího po nejnovější zápas. Klasická rekurze zasetá první
+    hodnotou dává nejstaršímu zápasu váhu (1-alpha)^(n-1), která při malém n
+    převaží váhu nejnovějšího zápasu alpha (pro alpha=0.28 už od n=2 do n≈5),
+    takže "nedávné zápasy mají vyšší váhu" neplatilo. Proto se výsledek
+    normalizuje dělením 1-(1-alpha)^n, takže váhy jsou
+    alpha*(1-alpha)^(n-i) / (1-(1-alpha)^n) — přísně rostoucí s aktuálností
+    pro každé n a pro n=1 identita (EWMA jednoho zápasu = hodnota samotná).
+    """
     if not values:
         return None
-    # Input is oldest to newest so recent matches carry higher weight.
-    result = float(values[0])
+    result = alpha * float(values[0])
+    norm = alpha
     for value in values[1:]:
         result = alpha * float(value) + (1.0 - alpha) * result
-    return result
+        norm = alpha + (1.0 - alpha) * norm
+    return result / norm
 
 
 def _finite(value: Any) -> Optional[float]:
