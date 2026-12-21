@@ -664,13 +664,23 @@ class AIWorker:
                 continue
             api_key = os.getenv(PROVIDER_KEY_ENV.get(name, ""), "").strip()
             if api_key:
-                attempts.append((name, RemoteLLMClient(
+                # Groq (21. 12. 2026): strict JSON schéma AIOutput, strop tokenů
+                # a denní čítač v aplikační DB chrání free limit 100 požadavků/den.
+                remote = RemoteLLMClient(
                     api_key=api_key,
                     base_url=os.getenv("FAE_REMOTE_LLM_URL", defaults["base_url"]),
                     model=os.getenv("FAE_REMOTE_LLM_MODEL", defaults["model"]),
                     timeout=float(os.getenv("FAE_REMOTE_LLM_TIMEOUT", "60")),
                     max_retries=max(1, int(os.getenv("FAE_REMOTE_LLM_RETRIES", "2"))),
-                )))
+                    provider=name,
+                    max_completion_tokens=(
+                        int(os.getenv("FAE_REMOTE_LLM_MAX_TOKENS", "0") or 0) or None
+                    ),
+                    usage_db_path=db_path if name == "groq" else None,
+                    daily_limit=max(1, int(os.getenv("FAE_GROQ_DAILY_LIMIT", "100"))),
+                )
+                remote.json_schema = AIOutput.model_json_schema()
+                attempts.append((name, remote))
             else:
                 remote_notes.append(
                     f"Vzdálená AI záloha ({name}) je zapnutá, ale chybí {PROVIDER_KEY_ENV.get(name, 'API klíč')}."

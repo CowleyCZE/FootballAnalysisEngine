@@ -112,12 +112,14 @@ python scripts/query_lab.py --teams "Sigma Olomouc,FK Teplice" --competition "Ch
 | `FAE_LLM_ORDER` | *(unset)* | Comma-separated provider chain, e.g. `ollama,nvidia` (local primary, remote fallback) or `nvidia,ollama` (strong cloud model primary, no local RAM load). |
 | `FAE_LLM_PROVIDER` | `ollama` | Legacy switch: `groq` or `nvidia` appends the remote provider as fallback behind local Ollama. |
 | `NVIDIA_API_KEY` / `GROQ_API_KEY` | *(unset)* | API key for the provider (NVIDIA keys start with `nvapi-`, created at build.nvidia.com). Never logged; keys are redacted from errors. |
-| `FAE_REMOTE_LLM_URL` / `FAE_REMOTE_LLM_MODEL` | per provider | Override base URL / model. NVIDIA defaults: `https://integrate.api.nvidia.com/v1`, `deepseek-ai/deepseek-v3.1` (choice A, 13. 12. 2026). |
-| `FAE_REMOTE_LLM_TIMEOUT` / `FAE_REMOTE_LLM_RETRIES` | `60` / `2` | Remote call timeout (s) and retry count. |
+| `FAE_REMOTE_LLM_URL` / `FAE_REMOTE_LLM_MODEL` | per provider | Override base URL / model. NVIDIA defaults: `https://integrate.api.nvidia.com/v1`, `deepseek-ai/deepseek-v3.1` (choice A, 13. 12. 2026). Groq defaults (21. 12. 2026): `https://api.groq.com/openai/v1`, `openai/gpt-oss-120b` (the previous `llama-3.3-70b-versatile` was shut down by Groq). |
+| `FAE_REMOTE_LLM_TIMEOUT` / `FAE_REMOTE_LLM_RETRIES` | `60` / `2` | Remote call timeout (s) and retry count. HTTP 429 honours the `retry-after` header; a daily-limit 429 is not retried. |
+| `FAE_REMOTE_LLM_MAX_TOKENS` | `1024` (Groq) | Cap on `max_completion_tokens` for the remote call. |
+| `FAE_GROQ_DAILY_LIMIT` | `100` | Local daily counter cap for Groq calls (SQLite `llm_usage_daily`, warns from 80 %); matches the Groq free plan checked 21. 12. 2026: 10 req/min, 100 req/day, 8K tokens/min, 200K tokens/day per organization. |
 | `FAE_AUDIT_LLM` | `0` | When `1`, the adversarial auditor adds an optional LLM cross-check (default NVIDIA model) of the AI conclusion against claim/evidence texts. Fail-open: findings are WARNING issues only and never change `audit_score`, status, or research jobs. |
 
 
-Reasoning-model output (<think>...thought</think> blocks, `reasoning_content`) is stripped before JSON parsing.
+Reasoning-model output (<think>...thought</think> blocks, `reasoning_content`) is stripped before JSON parsing. For Groq gpt-oss models the worker sends strict Structured Outputs (`response_format: json_schema`, `strict: true`) from the `AIOutput` schema, checks prompt size against the 8K tokens/min budget before sending, and serializes Groq calls (one match at a time); other providers keep `json_object` mode. See `docs/VZDALENY_LLM.md`.
 **Privacy & rate limits**: with a remote provider enabled, match context (public, cited research data) leaves the machine — same rationale as the original Groq fallback (TODO 11.17). NVIDIA free tier allows ~40 requests/min; run keys are never written to results or logs.
 
 ## Running Tests
