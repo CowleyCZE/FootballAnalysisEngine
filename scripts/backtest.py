@@ -7,11 +7,15 @@ přesného skóre, přesnost 1-X-2 a log-loss 1-X-2 (spolu s naivními základna
 
 Použití:
     python scripts/backtest.py [--db database/football.db] [--competition "Liga"]
-                               [--min-history 3] [--limit 200]
+                               [--min-history 3] [--limit 200] [--json [CESTA]]
+
+S --json se výsledek (vč. verze datasetu xG a parametrů běhu) vypíše
+strojově čitelně na stdout, resp. zapíše do zadaného souboru (FOO-03).
 """
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sqlite3
 import sys
@@ -20,6 +24,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.statistics.dataset_version import xg_dataset_version  # noqa: E402
 from app.statistics.repository import StatisticsRepository  # noqa: E402
 from app.statistics.score_predictor import ExactScorePredictor  # noqa: E402
 
@@ -134,13 +139,27 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--competition", default=None)
     parser.add_argument("--min-history", type=int, default=3)
     parser.add_argument("--limit", type=int, default=None, help="Vyhodnotit jen posledních N zápasů")
+    parser.add_argument("--json", nargs="?", const="-", default=None, metavar="CESTA",
+                        help="Strojově čitelný výsledek vč. verze datasetu xG (bez cesty na stdout)")
     args = parser.parse_args(argv)
 
     if not Path(args.db).exists():
         print(f"Databáze '{args.db}' neexistuje.", file=sys.stderr)
         return 2
     r = run_backtest(args.db, args.competition, args.min_history, args.limit)
-    print(f"Model: {r['model_version']}")
+    r["dataset"] = xg_dataset_version(args.db)
+    r["params"] = {"db": args.db, "competition": args.competition,
+                   "min_history": args.min_history, "limit": args.limit}
+    if args.json is not None:
+        payload = json.dumps(r, ensure_ascii=False, indent=2)
+        if args.json == "-":
+            print(payload)
+        else:
+            Path(args.json).write_text(payload + "\n", encoding="utf-8")
+            print(f"JSON výsledek: {args.json}")
+        return 0 if r["evaluated"] else 1
+    print(f"Model: {r['model_version']} | dataset xG: {r['dataset']['version']} "
+          f"({r['dataset']['matches_with_xg']} zápasů s xG)")
     print(f"Zápasů v DB: {r['matches_total']}, vyhodnoceno: {r['evaluated']}, "
           f"přeskočeno (málo historie): {r['skipped_insufficient_history']}")
     if not r["evaluated"]:

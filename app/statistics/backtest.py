@@ -24,6 +24,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
+from app.statistics.dataset_version import xg_dataset_version
 from app.statistics.repository import StatisticsRepository
 from app.statistics.score_predictor import ExactScorePredictor, ModelParams
 
@@ -754,6 +755,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     report: Dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "model_version": ExactScorePredictor.MODEL_VERSION,
+        "dataset": xg_dataset_version(args.db),
         "competition": args.competition,
         "matches_evaluated": len(inputs),
         "default_params": evaluate(inputs),
