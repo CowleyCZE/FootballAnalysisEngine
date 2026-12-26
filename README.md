@@ -267,3 +267,11 @@ block adds the tip score probability, the 1X2 margin and an 80% goal interval
 per team; a low sample explicitly states the tip is not a confident point
 estimate. The same factors are stored in `factors_json` and returned by the
 API prediction endpoint (together with `data_cutoff_at`).
+
+## Dokumentace a model
+
+- Sjednocená dokumentace je v `docs/` (dřívější `DOC/*.docx` byly 26. 12. 2026
+  převedeny do Markdownu v `docs/`, audit FOO-02).
+- Rozdíl produkčního modelu v8 a experimentálních Dixon-Coles MLE ratingů
+  včetně výsledků ablace: `docs/model-v8-vs-dixon-coles.md`
+  (detailně `docs/form_signal_ablation.md`).

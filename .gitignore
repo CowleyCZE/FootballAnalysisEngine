@@ -57,3 +57,10 @@ data/history-cache/*
 # OS
 Thumbs.db
 .DS_Store
+
+# Generated/downloaded HTML snapshots (audit FOO-01)
+# data/debug/*.html are re-created by scripts/import_chance_liga_history.py
+# (save_debug_html, opt out with its CLI flag); root snapshots are manual downloads.
+/debug_match.html
+/chance_stats.html
+data/debug/*.html
